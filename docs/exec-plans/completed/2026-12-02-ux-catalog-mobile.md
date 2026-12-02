@@ -14,13 +14,13 @@ Filtros por chips de área que se aplican al tocarlos (sin "Aplicar filtros"), p
 - Los de arriba; tokens nuevos `--color-area-*` en `globals.css` si hacen falta.
 
 ## Criterio de terminado
-- [ ] Tocar un chip de área filtra sin botón; búsqueda de texto con debounce o envío.
-- [ ] País es un select con opciones conocidas.
-- [ ] Sin precio visible si los pagos están desactivados; con pagos, igual que hoy.
-- [ ] Tarjeta legible en 390 px; contraste AA.
-- [ ] Tests nuevos para filtros y precio oculto.
-- [ ] `scripts/gate.sh` (web) en verde
-- [ ] Docs: ninguno
+- [x] Tocar un chip de área filtra sin botón; búsqueda de texto con debounce o envío.
+- [x] País es un select con opciones conocidas.
+- [x] Sin precio visible si los pagos están desactivados; con pagos, igual que hoy.
+- [x] Tarjeta legible en 390 px; contraste AA.
+- [x] Tests nuevos para filtros y precio oculto.
+- [x] `scripts/gate.sh` (web) en verde
+- [x] Docs: ninguno
 
 ## Fuera de alcance
 - Fotos de perfil (Hito 3), cambios en la API.
@@ -28,3 +28,5 @@ Filtros por chips de área que se aplican al tocarlos (sin "Aplicar filtros"), p
 ## Bitácora
 | Fecha | Quién | Qué pasó |
 |---|---|---|
+| 2026-12-02 | sonnet (implementador) | Implementado; gate verde. Los chips de área salen de `GET /me/onboarding`, así que sin sesión no aparecen (igual que antes); país con la lista del onboarding |
+| 2026-12-02 | codex (revisor) | Sin hallazgos |
