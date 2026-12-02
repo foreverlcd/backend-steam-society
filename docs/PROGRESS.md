@@ -217,7 +217,7 @@ Rama `feat/f2-account` (backend). Plan: `docs/exec-plans/completed/2026-11-17-f2
 - Pagos: el webhook `fake` no lleva firma (solo desarrollo; la API no arranca con `fake` en producción). Un proveedor real **debe** verificar la firma en `parseWebhook`.
 - Pagos: si el pago se acredita cuando la reserva ya venció, el pago queda `paid` sin confirmar la reserva (se registra un error). Hace falta un reembolso (Hito 2, DA-05).
 - Pagos: el plazo de pago reutiliza el `expires_at` de la solicitud (como máximo hasta `starts_at`); se decidirá un plazo propio en el Hito 2.
-- Reservas: no hay tope de solicitudes `requested` por par mentee–mentora. El límite de 10/min mitiga, pero una mentee aún puede ocupar varios horarios durante el TTL. Es una regla de producto (propuesta: máximo 2 pendientes por mentora).
+- Reservas: no hay tope de solicitudes `requested` por par mentee–mentora. El límite de 10/min mitiga, pero una mentee aún puede ocupar varios horarios durante el TTL. El dueño decidió (2026-12-02) no poner tope por ahora (pocos usuarios); revisar si aparecen abusos.
 - Reservas: el timeout de las transacciones interactivas es el valor por defecto de Prisma (5 s); con mucha contención sobre la misma mentora P2028 daría 500. Medir en F5.
 - No-show: no hay ventana superior para reportarlo y cualquiera de las dos partes puede adelantarse a `complete` una vez iniciada la sesión. Revisarlo con reputación (Hito 3).
 - k6: `THROTTLE_DISABLED` lee `process.env` en tiempo de petición; la validación de entorno impide activarlo en producción.
@@ -225,7 +225,6 @@ Rama `feat/f2-account` (backend). Plan: `docs/exec-plans/completed/2026-11-17-f2
 - Sin edad mínima por decisión del desarrollador (ADR-026, revisado el 2026-11-17). Riesgo de salvaguarda y de datos de menores abierto en DA-01/DA-04.
 - 1.5 (zona roja): revisar la transacción de creación (`pg_advisory_xact_lock` mentee→mentora + exclusión SQL), la guarda `WHERE status = <leído>` de cada transición, el vencimiento idempotente y la cancelación de la sesión en la misma transacción.
 - 1.5: `meetingUrl` lo aporta la mentora; la API no genera enlaces. Al confirmar una reserva de pago (Hito 2) habrá que exigirlo también.
-- 1.5: las notificaciones son best-effort y sin outbox; si el proceso cae después del commit, el correo se pierde. Reintentos/outbox se deciden en el Hito 2 (ADR-022).
 - 1.5: la tarea `@Interval(60_000)` corre en cada instancia; el `UPDATE` es idempotente, pero no hay leader election. Aceptable con una instancia.
 - 1.5: una reserva gratuita confirmada solo se cancela antes de `starts_at`; la cancelación de una reserva de pago queda pendiente de DA-05.
 - 1.5: `cancel_reason` guarda también el motivo de rechazo; si producto quiere distinguirlos, requiere una columna nueva.
@@ -248,12 +247,9 @@ Rama `feat/f2-account` (backend). Plan: `docs/exec-plans/completed/2026-11-17-f2
 - 1.4: el catálogo público ya existe en 1.6 (`GET /v1/mentors`); `GET /v1/mentors/:id/slots` sigue exigiendo `offeringId` y una mentora aprobada.
 - 1.4: `MentorSettingsPort` se apoya en `ProfilesService`; revisar que no aparezca un ciclo si `profiles` necesita `scheduling` más adelante.
 - El `.env` local ya permite arrancar la API, ejecutar el seed y usar Mailpit; sigue sin versionarse (no se leyó ni editó desde el agente).
-- Verificación de correo: hoy el registro queda `status = active` y `email_verified_at = null`; no se implementó el flujo de verificación. Decidir si entra en 1.2 o se pospone.
-- P-05 sigue pendiente: Mailpit es solo desarrollo; el proveedor transaccional no está elegido.
 - Rate limit en memoria: se reinicia con el proceso y no se comparte entre instancias. Aceptable para el MVP de una instancia; revisar al escalar.
 - `req.ip` depende de `TRUST_PROXY` (número de proxies delante de la API; 1 detrás de Caddy).
 - `auth_session` no tiene FK a `user` (el `userId` vive en el JSON); la revocación es SQL sobre `sess->>'userId'`. Revisar si conviene mover el `userId` a una columna propia más adelante y borrar sesiones al eliminar una cuenta.
-- El envío de correo de recuperación es fire-and-forget; si falla, se registra solo el nombre del error y el token queda válido hasta caducar. Revisar si se necesita reintento/outbox.
 - Helmet completo: se mantienen los defaults de `useSecurityHeaders()`; revisar CSP/HSTS con el frontend real.
 - 1.3: el onboarding acepta guardados parciales; `completion` ya se calcula en servidor y `submit` bloquea incompletos. El frontend debe consumir `completion` y no duplicar la regla.
 - 1.3: el perfil `approved` sigue editable por decisión de producto; las ediciones post-aprobación no se auditan. Si se quiere re-revisión al cambiar campos sensibles, es una regla nueva.
@@ -321,3 +317,4 @@ Rama `feat/f2-account` (backend). Plan: `docs/exec-plans/completed/2026-11-17-f2
 | 2026-11-20 | Llamadas: el stream SSE comprueba la sesión en cada `ping` (25 s) y termina si fue revocada (cierre remoto, cambio/reset de contraseña, 2FA); un error del store no corta la llamada. Plan `docs/exec-plans/completed/2026-11-20-call-session-revoke.md` | Agente |
 | 2026-11-20 | TURN: `no-tcp-relay` en coturn y reglas iptables OUTPUT (uid de coturn) que limitan el relay hacia la IP privada de la VM al rango 49160-49200; documentado en DEPLOY-ORACLE §2.2. Plan `docs/exec-plans/completed/2026-11-20-turn-private-ip.md` | Agente |
 | 2026-11-20 | Consentimiento verificable de madre, padre o tutor (< 14): el registro pide `guardianEmail`; el adulto autoriza desde un enlace de un solo uso (7 días) con clic explícito (`POST /auth/guardian-consent/confirm`); mientras falte, reservar y enviar perfil dan `403 GUARDIAN_CONSENT_PENDING`; reenvío y corrección del correo (`POST /me/guardian-consent/resend`); exportación y borrado incluyen el correo del adulto. Migración `add_guardian_consent_token`. DA-01/DA-04 siguen abiertos (revisión legal). Plan `docs/exec-plans/completed/2026-11-20-guardian-consent.md` | Agente |
+| 2026-12-02 | Web: se quitaron de privacidad y términos los marcadores "[... por completar]" (titular, proveedores, reclamos) a pedido del dueño; la revisión legal (DA-01/DA-04) sigue pendiente. Limpieza de riesgos ya resueltos (verificación de correo, P-05/Brevo, outbox de correos) y decisión de no limitar solicitudes pendientes por ahora | Agente |
