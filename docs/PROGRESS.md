@@ -214,6 +214,10 @@ Rama `feat/f2-account` (backend). Plan: `docs/exec-plans/completed/2026-11-17-f2
 - **Entorno local:** el puerto 5433 lo usa también `qhali-pg` (otro proyecto). Para trabajar, el desarrollador autorizó detenerlo temporalmente.
 
 ## Pendiente / riesgos para revisión con lupa
+- Prueba entre dos redes (2026-12-05, Sicuani–Cusco, enlace temporal con ngrok): la videollamada se quedó en "Conectando" en ambos lados. La señalización llegó bien; sin TURN (solo STUN) las redes de las operadoras bloquean la conexión directa. Antes solo se había probado en una misma laptop. **Antes del piloto:** configurar TURN (`CALL_TURN_KEY_ID` y `CALL_TURN_API_TOKEN` de Cloudflare Realtime, o coturn en el servidor) y repetir la prueba entre dos redes, incluida una de datos móviles.
+- UX mentora nueva (misma prueba): a una mentora real le costó entender el orden cuestionario → perfil → "Enviar a revisión" y no llegó a enviar nada. Hace falta una guía paso a paso más clara (por ejemplo, que el checklist del inicio lleve a cada paso y diga qué falta).
+- UX recomendaciones: con pocas mentoras aprobadas la mentee ve una sola recomendación; invitar a explorar el catálogo cuando hay menos de 3.
+- Antelación mínima (`min_notice_hours`, 24 h por defecto) no se puede editar desde la app; para probar la llamada en el momento hubo que bajarla en la base a la cuenta de prueba.
 - Pagos: el webhook `fake` no lleva firma (solo desarrollo; la API no arranca con `fake` en producción). Un proveedor real **debe** verificar la firma en `parseWebhook`.
 - Pagos: si el pago se acredita cuando la reserva ya venció, el pago queda `paid` sin confirmar la reserva (se registra un error). Hace falta un reembolso (Hito 2, DA-05).
 - Pagos: el plazo de pago reutiliza el `expires_at` de la solicitud (como máximo hasta `starts_at`); se decidirá un plazo propio en el Hito 2.
