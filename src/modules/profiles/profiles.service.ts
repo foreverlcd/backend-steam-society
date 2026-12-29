@@ -85,11 +85,7 @@ export interface MenteeMatchingProfile {
   areas: PublicMentorProfile['areas'];
   languages: PublicMentorProfile['languages'];
   careerStage:
-    | 'school'
-    | 'preuniversity'
-    | 'university'
-    | 'early_career'
-    | null;
+    'school' | 'preuniversity' | 'university' | 'early_career' | null;
   currentLevel: 'beginner' | 'intermediate' | 'advanced' | null;
   availabilityPreferences: Array<
     'mornings' | 'afternoons' | 'evenings' | 'weekends'
@@ -102,11 +98,7 @@ export interface MenteeMatchingProfile {
 
 export interface MatchingMentorCandidate extends PublicMentorProfile {
   status: MentorStatus;
-  userStatus:
-    | 'pending_verification'
-    | 'active'
-    | 'suspended'
-    | 'deleted';
+  userStatus: 'pending_verification' | 'active' | 'suspended' | 'deleted';
   minNoticeHours: number;
   maxAdvanceDays: number;
   timezone: string;
@@ -376,7 +368,9 @@ export class ProfilesService {
       answers.availabilityPreferences,
     )
       ? answers.availabilityPreferences.filter(
-          (value): value is MenteeMatchingProfile['availabilityPreferences'][number] =>
+          (
+            value,
+          ): value is MenteeMatchingProfile['availabilityPreferences'][number] =>
             typeof value === 'string' &&
             (AVAILABILITY_PREFERENCES as readonly string[]).includes(value),
         )
@@ -564,6 +558,7 @@ export class ProfilesService {
           headline: input.headline,
           bio: input.bio,
           yearsExperience: input.yearsExperience,
+          minNoticeHours: input.minNoticeHours,
           country: input.country,
           city: input.city,
         },
@@ -974,7 +969,7 @@ function assertProfileFieldsForRole(
   input: UpdateProfileInput,
 ): void {
   const keys = Object.keys(input);
-  const mentorOnly = ['headline', 'bio', 'yearsExperience'];
+  const mentorOnly = ['headline', 'bio', 'yearsExperience', 'minNoticeHours'];
   const menteeOnly = ['goals', 'educationLevel', 'careerStage'];
   const forbidden = role === 'mentor' ? menteeOnly : mentorOnly;
 
