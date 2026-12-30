@@ -23,7 +23,7 @@ Módulos que existen hoy en `src/`:
 
 | Contexto | Responsabilidad | Estilo | Hito |
 |---|---|---|---|
-| `auth` | Cuentas, autenticación, sesiones, roles, guards globales, recuperación de contraseña y correo (`MailerService`) | Plano: controller, service, repository (zona roja) | 1.2 |
+| `auth` | Cuentas, autenticación, sesiones, roles, guards globales, recuperación de contraseña y correo (`MailerService`) | Plano: controller, service, repository (zona roja) | 1.2. Todo pasa por la cola compartida `EmailOutbox` (`shared/mail`); `profiles` y `safety` encolan en ella directamente |
 | `profiles` | Perfiles de mentora y mentee, onboarding, áreas, idiomas, aprobación (incluye los endpoints `/admin/mentors`); señales tipadas para catálogo y matching | Plano, con `domain/` solo para la máquina de estados | 1.3 y 1.6 |
 | `scheduling` | Disponibilidad, ofertas y cálculo de slots | **Hexagonal** (zona roja) | 1.4 |
 | `bookings` | Sesiones y reservas: máquina de estados, transacciones, vencimiento y avisos por correo (`NotificationsPort` con `MailNotificationsAdapter`) | **Hexagonal** (zona roja) | 1.5 |
@@ -51,7 +51,7 @@ No hay módulos `identity`, `notifications` ni `admin`: el backoffice vive en `p
 src/
   main.ts · app.module.ts · app.setup.ts   (Helmet, CORS, sesiones, CSRF)
   config/                    validación de variables de entorno
-  shared/                    núcleo compartido SIN lógica de negocio Todo pasa por la cola compartida `EmailOutbox` (`shared/mail`); `profiles` y `safety` encolan en ella directamente.
+  shared/                    núcleo compartido SIN lógica de negocio
     prisma/                  PrismaService, PrismaModule (NO global)
     clock/                   puerto Clock y SystemClock
     config/                  orígenes web (WEB_ORIGIN)
