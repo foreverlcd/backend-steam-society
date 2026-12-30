@@ -63,6 +63,19 @@ describe('getOnboardingCompletion', () => {
     expect(result.missing).toEqual(expect.arrayContaining(['city', 'areaIds']));
   });
 
+  it('lets a mentee finish without knowing her area, but not a mentor', () => {
+    const noArea = { primaryAreaId: undefined, areaIds: undefined };
+
+    expect(
+      getOnboardingCompletion('mentee', { ...menteeAnswers, ...noArea })
+        .complete,
+    ).toBe(true);
+    expect(
+      getOnboardingCompletion('mentor', { ...mentorAnswers, ...noArea })
+        .missing,
+    ).toEqual(['primaryAreaId', 'areaIds']);
+  });
+
   it('reports missing mentee stage', () => {
     const result = getOnboardingCompletion('mentee', {
       ...menteeAnswers,

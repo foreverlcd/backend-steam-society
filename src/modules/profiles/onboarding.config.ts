@@ -16,7 +16,7 @@ export const PROFESSIONAL_ROLES = [
 export const PROFESSIONAL_ROLE_OPTIONS = [
   { value: 'professional', label: 'Profesional' },
   { value: 'researcher', label: 'Investigadora' },
-  { value: 'founder_executive', label: 'Founder / Ejecutiva' },
+  { value: 'founder_executive', label: 'Fundadora o directiva' },
 ] as const;
 
 export const EXPERIENCE_RANGES = ['3-5', '6-9', '10+'] as const;
@@ -37,14 +37,14 @@ export const SUPPORT_TYPES = [
   'leadership',
 ] as const;
 export const SUPPORT_TYPE_OPTIONS = [
-  { value: 'study_plan', label: 'Plan de estudio y recursos' },
-  { value: 'innovation', label: 'Innovación / creación' },
-  { value: 'research_thesis', label: 'Investigación / tesis' },
-  { value: 'portfolio', label: 'Portafolio / proyectos' },
-  { value: 'interviews', label: 'Entrevistas técnicas / HR' },
-  { value: 'scholarships', label: 'Becas / internacional' },
-  { value: 'networking', label: 'Networking / carrera' },
-  { value: 'leadership', label: 'Liderazgo / confianza' },
+  { value: 'study_plan', label: 'Saber qué estudiar y por dónde empezar' },
+  { value: 'innovation', label: 'Crear o inventar algo' },
+  { value: 'research_thesis', label: 'Investigación o tesis' },
+  { value: 'portfolio', label: 'Un proyecto o tarea' },
+  { value: 'interviews', label: 'Entrevistas de trabajo' },
+  { value: 'scholarships', label: 'Becas y estudiar fuera' },
+  { value: 'networking', label: 'Conocer gente y encontrar trabajo' },
+  { value: 'leadership', label: 'Confianza y liderazgo' },
 ] as const;
 
 export const INDUSTRIES = [
@@ -60,15 +60,15 @@ export const INDUSTRIES = [
   'other',
 ] as const;
 export const INDUSTRY_OPTIONS = [
-  { value: 'tech_saas', label: 'Tech / SaaS' },
+  { value: 'tech_saas', label: 'Tecnología' },
   { value: 'education', label: 'Educación' },
   { value: 'health', label: 'Salud' },
-  { value: 'fintech', label: 'Fintech' },
+  { value: 'fintech', label: 'Finanzas y tecnología' },
   { value: 'energy', label: 'Energía' },
-  { value: 'manufacturing', label: 'Manufactura' },
+  { value: 'manufacturing', label: 'Fábricas e industria' },
   { value: 'research', label: 'Investigación' },
-  { value: 'government_ngo', label: 'Gobierno / ONG' },
-  { value: 'startups', label: 'Startups' },
+  { value: 'government_ngo', label: 'Estado u ONG' },
+  { value: 'startups', label: 'Emprendimientos' },
   { value: 'other', label: 'Otro' },
 ] as const;
 
@@ -78,9 +78,9 @@ export const MENTORING_LEVELS = [
   'advanced',
 ] as const;
 export const MENTORING_LEVEL_OPTIONS = [
-  { value: 'beginner', label: 'Principiante' },
-  { value: 'intermediate', label: 'Intermedio' },
-  { value: 'advanced', label: 'Avanzado' },
+  { value: 'beginner', label: 'Recién empiezan' },
+  { value: 'intermediate', label: 'Ya saben lo básico' },
+  { value: 'advanced', label: 'Ya tienen experiencia' },
 ] as const;
 
 export const MENTEE_STAGES = [
@@ -90,11 +90,22 @@ export const MENTEE_STAGES = [
   'early_career',
 ] as const;
 export const MENTEE_STAGE_OPTIONS = [
-  { value: 'school', label: 'Escolar' },
-  { value: 'preuniversity', label: 'Preuniversitaria' },
-  { value: 'university', label: 'Universitaria' },
-  { value: 'early_career', label: 'Primeros años laborales' },
+  { value: 'school', label: 'En el colegio' },
+  { value: 'preuniversity', label: 'Preparándome para la universidad' },
+  { value: 'university', label: 'En la universidad o instituto' },
+  { value: 'early_career', label: 'Empezando a trabajar' },
 ] as const;
+
+/** Same stages, worded for mentors choosing who to guide. */
+const MENTOR_STAGE_OPTIONS = [
+  { value: 'school', label: 'Escolares' },
+  { value: 'preuniversity', label: 'Preparándose para la universidad' },
+  { value: 'university', label: 'Universitarias o de instituto' },
+  { value: 'early_career', label: 'Empezando a trabajar' },
+] as const satisfies readonly {
+  value: (typeof MENTEE_STAGES)[number];
+  label: string;
+}[];
 
 export const AVAILABILITY_PREFERENCES = [
   'mornings',
@@ -103,10 +114,10 @@ export const AVAILABILITY_PREFERENCES = [
   'weekends',
 ] as const;
 export const AVAILABILITY_PREFERENCE_OPTIONS = [
-  { value: 'mornings', label: 'Mañanas (6:00–12:00)' },
-  { value: 'afternoons', label: 'Tardes (12:00–18:00)' },
-  { value: 'evenings', label: 'Noches (18:00–22:00)' },
-  { value: 'weekends', label: 'Fines de semana' },
+  { value: 'mornings', label: 'En la mañana' },
+  { value: 'afternoons', label: 'En la tarde' },
+  { value: 'evenings', label: 'En la noche, desde las 6' },
+  { value: 'weekends', label: 'Los fines de semana' },
 ] as const;
 
 export const MAIN_GOALS = [
@@ -117,21 +128,21 @@ export const MAIN_GOALS = [
   'career_clarity',
 ] as const;
 export const MAIN_GOAL_OPTIONS = [
-  { value: 'decide_career', label: 'Decidir carrera o especialidad' },
-  { value: 'transition_to_stem', label: 'Cambiar o transicionar a STEM' },
-  { value: 'learning_path', label: 'Diseñar una ruta de aprendizaje' },
+  { value: 'decide_career', label: 'Decidir qué estudiar' },
+  { value: 'transition_to_stem', label: 'Cambiarme a ciencia o tecnología' },
+  { value: 'learning_path', label: 'Aprender algo nuevo, paso a paso' },
   {
     value: 'studies_scholarships_internships',
     label: 'Prepararme para estudios, becas o prácticas',
   },
-  { value: 'career_clarity', label: 'Claridad profesional' },
+  { value: 'career_clarity', label: 'Aclarar qué hacer en mi trabajo' },
 ] as const;
 
 export const CURRENT_LEVELS = ['beginner', 'intermediate', 'advanced'] as const;
 export const CURRENT_LEVEL_OPTIONS = [
-  { value: 'beginner', label: 'Principiante (estoy empezando o explorando)' },
-  { value: 'intermediate', label: 'Intermedio (tengo conocimientos básicos)' },
-  { value: 'advanced', label: 'Avanzado (tengo experiencia práctica)' },
+  { value: 'beginner', label: 'Estoy empezando o explorando' },
+  { value: 'intermediate', label: 'Ya sé lo básico' },
+  { value: 'advanced', label: 'Ya tengo experiencia práctica' },
 ] as const;
 
 export type OnboardingRole = 'mentor' | 'mentee';
@@ -263,7 +274,7 @@ const mentorSteps: OnboardingStep[] = [
         label: 'Etapas que aceptas',
         type: 'multi_select',
         required: true,
-        options: MENTEE_STAGE_OPTIONS,
+        options: MENTOR_STAGE_OPTIONS,
       },
     ],
   },
@@ -320,17 +331,18 @@ const menteeSteps: OnboardingStep[] = [
     code: 'goals',
     title: 'Tus objetivos STEM',
     questions: [
+      // Optional: many mentees come precisely to find out their area.
       {
         code: 'primaryAreaId',
         label: 'Área de interés STEM',
         type: 'area_single',
-        required: true,
+        required: false,
       },
       {
         code: 'areaIds',
         label: 'Temas que te llaman más la atención',
         type: 'area_multi',
-        required: true,
+        required: false,
         maxSelections: 3,
         help: 'Elige hasta 3 temas de tu área principal.',
       },
