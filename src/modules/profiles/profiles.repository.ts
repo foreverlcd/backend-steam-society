@@ -153,6 +153,20 @@ export class ProfilesRepository {
     });
   }
 
+  findMentorContact(
+    userId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<{
+    email: string;
+    firstName: string | null;
+    status: 'pending_verification' | 'active' | 'suspended' | 'deleted';
+  } | null> {
+    return tx.user.findUnique({
+      where: { id: userId },
+      select: { email: true, firstName: true, status: true },
+    });
+  }
+
   findMentorStatus(
     userId: string,
     tx?: Prisma.TransactionClient,
