@@ -41,6 +41,8 @@ export const CALL_OPENS_BEFORE_MS = 15 * 60_000;
 export const CALL_CLOSES_AFTER_MS = 30 * 60_000;
 const PING_INTERVAL_MS = 25_000;
 
+const ROOM_PASS_MS = 10 * 60_000;
+
 export interface CallInfo {
   /** Null for the mentor of a group: she has no seat of her own. */
   bookingId: string | null;
@@ -120,7 +122,7 @@ export class CallsService {
                 : fullName(booking.mentor, 'Tu mentora'),
             host: access.role === 'mentor',
             canShareScreen: !group,
-            until: access.closesAt,
+            until: this.passUntil(access.closesAt),
           })
         : null,
     };
@@ -160,10 +162,20 @@ export class CallsService {
                 .join(' ') || 'Mentora',
             host: true,
             canShareScreen: true,
-            until: closesAt,
+            until: this.passUntil(closesAt),
           })
         : null,
     };
+  }
+
+  /**
+   * Only for entering: whoever is inside stays. Short, so a person the mentor
+   * removed cannot come back with the pass she already had.
+   */
+  private passUntil(closesAt: Date): Date {
+    return new Date(
+      Math.min(closesAt.getTime(), this.clock.now().getTime() + ROOM_PASS_MS),
+    );
   }
 
   /** Closes the rooms whose time ran out during the last `lookbackMs`. */

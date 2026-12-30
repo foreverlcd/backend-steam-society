@@ -1473,7 +1473,7 @@ describe('Bookings (e2e)', () => {
       await http()
         .post(`/v1/bookings/${body.bookingId}/remove`)
         .set('Cookie', mentor.cookie)
-        .expect(200);
+        .expect(204);
       const again = await join(mentee, group.id).expect(409);
       expect(again.body.code).toBe('GROUP_SESSION_CLOSED');
       const session = await prisma.session.findUniqueOrThrow({

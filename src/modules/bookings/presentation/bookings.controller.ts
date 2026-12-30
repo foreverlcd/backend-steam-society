@@ -97,7 +97,7 @@ export class BookingsController {
 
   /** Takes a person out of a group session; she cannot join it again. */
   @Post(':id/remove')
-  @HttpCode(200)
+  @HttpCode(204)
   @Roles('mentor')
   remove(
     @CurrentUser() user: AuthUser,

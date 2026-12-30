@@ -49,7 +49,7 @@ Implementación 1.5:
 - Las notificaciones se envían después de la transacción; si fallan, solo se registra el nombre del error y la reserva sigue siendo válida.
 
 ## Sesión (`session`)
-`open` → `cancelled` | `completed`. En 1:1 la sesión nace con la solicitud y se cancela cuando su única reserva termina sin confirmarse o se cancela. En grupales (futuro) sigue `open` mientras haya reservas válidas. En 1.5 la sesión se crea y se actualiza desde el repositorio de `bookings`; `PrismaSessionConflictAdapter` solo lee las sesiones no canceladas para el cálculo de slots.
+`open` → `cancelled` | `completed`. En 1:1 la sesión nace con la solicitud y se cancela cuando su única reserva termina sin confirmarse o se cancela. En grupo (ADR-030) la mentora la crea `open` y pasa a `cancelled` si la cancela, si suspenden su cuenta o si la elimina; las reservas entran directo en `confirmed` y salen con `cancel` (la mentee) o `withdraw` (la mentora retira a alguien, también durante la reunión). En 1.5 la sesión se crea y se actualiza desde el repositorio de `bookings`; `PrismaSessionConflictAdapter` solo lee las sesiones no canceladas para el cálculo de slots.
 
 ## Perfil de mentora (`mentor_profile.status`)
 ```mermaid
