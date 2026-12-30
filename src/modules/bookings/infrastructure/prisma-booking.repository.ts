@@ -289,10 +289,10 @@ export class PrismaBookingRepository implements BookingRepositoryPort {
     return records.map(toBooking);
   }
 
-  async closeGroupSessionsOf(mentorId: string, now: Date): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
+  async closeGroupSessionsOf(mentorId: string, now: Date): Promise<string[]> {
+    return this.prisma.$transaction(async (tx) => {
       await lockAsMentor(tx, mentorId);
-      await tx.session.updateMany({
+      const closed = await tx.session.updateManyAndReturn({
         where: {
           mentorId,
           status: 'open',
@@ -300,13 +300,44 @@ export class PrismaBookingRepository implements BookingRepositoryPort {
           offering: { type: 'group' },
         },
         data: { status: 'cancelled' },
+        select: { id: true },
       });
+      return closed.map(({ id }) => id);
     });
   }
 
-  async findSessionsEndedBetween(from: Date, to: Date): Promise<string[]> {
+  async findSeatsLeftInOpenGroups(
+    startsBefore: Date,
+    endsAfter: Date,
+  ): Promise<Array<{ id: string; sessionId: string }>> {
+    return this.prisma.booking.findMany({
+      where: {
+        status: 'cancelled',
+        session: {
+          status: 'open',
+          startsAt: { lte: startsBefore },
+          endsAt: { gt: endsAfter },
+          offering: { type: 'group' },
+        },
+      },
+      select: { id: true, sessionId: true },
+    });
+  }
+
+  async findSessionsToClose(from: Date, to: Date): Promise<string[]> {
     const sessions = await this.prisma.session.findMany({
-      where: { endsAt: { gt: from, lte: to }, status: { not: 'cancelled' } },
+      where: {
+        OR: [
+          { endsAt: { gt: from, lte: to } },
+          // Cancelled, in case closing its room failed then. Rooms open 15
+          // minutes before the start, 30 after `to` is now.
+          {
+            status: 'cancelled',
+            startsAt: { lte: new Date(to.getTime() + 45 * 60_000) },
+            endsAt: { gt: to },
+          },
+        ],
+      },
       select: { id: true },
     });
     return sessions.map(({ id }) => id);

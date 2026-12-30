@@ -1,4 +1,5 @@
 import {
+  BadGatewayException,
   BadRequestException,
   ConflictException,
   ForbiddenException,
@@ -170,5 +171,13 @@ export function groupSessionsDisabled(): ConflictException {
     statusCode: 409,
     code: 'GROUP_SESSIONS_DISABLED',
     message: 'Group sessions need the video server to be configured',
+  });
+}
+
+export function videoRoomUnreachable(): BadGatewayException {
+  return new BadGatewayException({
+    statusCode: 502,
+    code: 'VIDEO_ROOM_UNREACHABLE',
+    message: 'The seat was withdrawn but the video server did not answer',
   });
 }

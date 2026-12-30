@@ -24,7 +24,8 @@ export interface VideoRoomPort {
   access(room: string, guest: VideoRoomGuest): VideoRoomAccess;
   /** Disconnects everybody. Never throws: the booking change already happened. */
   close(room: string): Promise<void>;
-  remove(room: string, identity: string): Promise<void>;
+  /** False if the video server did not answer. Never throws. */
+  remove(room: string, identity: string): Promise<boolean>;
   /** Mutes every microphone but one; people can turn theirs on again. */
   muteOthers(room: string, keepIdentity: string): Promise<void>;
 }

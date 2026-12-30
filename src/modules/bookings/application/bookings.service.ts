@@ -29,6 +29,7 @@ import {
 import {
   bookingExpired,
   bookingForbidden,
+  videoRoomUnreachable,
   bookingMenteeOverlap,
   bookingNotAwaitingPayment,
   bookingNotFound,
@@ -71,12 +72,13 @@ import {
   type BookingNotification,
   type NotificationsPort,
 } from './ports/notifications.port.js';
-
 import {
   sessionRoom,
   VIDEO_ROOM_PORT,
   type VideoRoomPort,
 } from './ports/video-room.port.js';
+
+import { CALL_OPENS_BEFORE_MS } from './calls.service.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -392,6 +394,7 @@ export class BookingsService {
     await this.assertNotExpired(booking);
 
     const now = this.clock.now();
+    assertOneToOne(booking);
     const next = this.transition(booking, { type: 'complete' }, now);
     const updated = await this.apply(booking, next, {
       completedAt: now,
@@ -407,6 +410,7 @@ export class BookingsService {
     await this.assertNotExpired(booking);
 
     const now = this.clock.now();
+    assertOneToOne(booking);
     // The reporter flags the OTHER participant as absent (04-STATE-MACHINES).
     const absent: BookingActor = actor === 'mentee' ? 'mentor' : 'mentee';
     const next = this.transition(
@@ -553,15 +557,19 @@ export class BookingsService {
     reason: string | null;
   }): Promise<number> {
     const now = this.clock.now();
+    if (!input.counterpartId) {
+      // Suspended mentor: first nobody else can join, then seats are withdrawn.
+      const closed = await this.repository.closeGroupSessionsOf(
+        input.userId,
+        now,
+      );
+      await Promise.all(closed.map((id) => this.rooms.close(sessionRoom(id))));
+    }
     const open = await this.repository.findOpenForParticipant(
       input.userId,
       input.counterpartId,
       now,
     );
-    if (!input.counterpartId) {
-      // Suspended mentor: nobody else may join while her seats are withdrawn.
-      await this.repository.closeGroupSessionsOf(input.userId, now);
-    }
     let withdrawn = 0;
 
     for (const booking of open) {
@@ -585,18 +593,31 @@ export class BookingsService {
     return withdrawn;
   }
 
-  /** The mentor takes someone out of a group, also while it is running. */
+  /**
+   * The mentor takes someone out of a group, also while it is running. Safe to
+   * repeat: it tries the room again if the video server did not answer.
+   */
   async removeFromGroup(user: AuthUser, id: string): Promise<void> {
     this.assertRole(user, 'mentor', 'remove');
     const booking = await this.loadForParticipant(user, id);
     if (!isGroup(booking)) throw bookingForbidden();
-    await this.withdrawOne(booking, {
-      cancelledBy: 'mentor',
-      reason: null,
-      notify: ['mentee'],
-      actorName: displayName(booking.mentor, 'La mentora'),
-      rethrow: true,
-    });
+    if (booking.status === 'confirmed') {
+      await this.withdrawOne(booking, {
+        cancelledBy: 'mentor',
+        reason: null,
+        notify: ['mentee'],
+        actorName: displayName(booking.mentor, 'La mentora'),
+        rethrow: true,
+      });
+    }
+    const out = await this.rooms.remove(
+      sessionRoom(booking.session.id),
+      booking.id,
+    );
+    const opensAt = booking.session.startsAt.getTime() - CALL_OPENS_BEFORE_MS;
+    if (!out && this.clock.now().getTime() >= opensAt) {
+      throw videoRoomUnreachable();
+    }
   }
 
   /** Admin cancellation of one booking; both participants are told. */
@@ -815,7 +836,7 @@ export class BookingsService {
         this.calls.end(booking.id);
         const room = sessionRoom(booking.session.id);
         await (isGroup(booking)
-          ? this.rooms.remove(room, booking.menteeId)
+          ? this.rooms.remove(room, booking.id)
           : this.rooms.close(room));
       }
       return updated;
@@ -1043,4 +1064,9 @@ function toParticipantResponse(
 
 function isGroup(booking: Booking): boolean {
   return booking.offering.type === 'group';
+}
+
+/** One seat cannot say how the session of the whole group went. */
+function assertOneToOne(booking: Booking): void {
+  if (isGroup(booking)) throw bookingForbidden();
 }

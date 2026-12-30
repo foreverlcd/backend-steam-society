@@ -41,7 +41,7 @@ export const CALL_OPENS_BEFORE_MS = 15 * 60_000;
 export const CALL_CLOSES_AFTER_MS = 30 * 60_000;
 const PING_INTERVAL_MS = 25_000;
 
-const ROOM_PASS_MS = 10 * 60_000;
+const ROOM_PASS_MS = 2 * 60_000;
 
 export interface CallInfo {
   /** Null for the mentor of a group: she has no seat of her own. */
@@ -114,7 +114,8 @@ export class CallsService {
       iceServers: open && !inRoom ? await this.ice.forCall() : [],
       room: inRoom
         ? this.rooms.access(sessionRoom(booking.session.id), {
-            identity: user.id,
+            // Everybody in the room sees it: in a group, never a user id.
+            identity: group && access.role === 'mentee' ? booking.id : user.id,
             name: group
               ? groupName(booking.mentee)
               : access.role === 'mentee'
@@ -169,8 +170,8 @@ export class CallsService {
   }
 
   /**
-   * Only for entering: whoever is inside stays. Short, so a person the mentor
-   * removed cannot come back with the pass she already had.
+   * Only for entering: whoever is inside stays. Short, because LiveKit does
+   * not cancel a pass already issued (see keepRemovedOut).
    */
   private passUntil(closesAt: Date): Date {
     return new Date(
@@ -178,11 +179,29 @@ export class CallsService {
     );
   }
 
+  /**
+   * Someone removed could still enter with a pass issued before: put her out
+   * again while the room is open.
+   */
+  async keepRemovedOut(): Promise<void> {
+    if (!this.rooms.enabled) return;
+    const now = this.clock.now().getTime();
+    const seats = await this.repository.findSeatsLeftInOpenGroups(
+      new Date(now + CALL_OPENS_BEFORE_MS),
+      new Date(now - CALL_CLOSES_AFTER_MS),
+    );
+    await Promise.all(
+      seats.map(({ id, sessionId }) =>
+        this.rooms.remove(sessionRoom(sessionId), id),
+      ),
+    );
+  }
+
   /** Closes the rooms whose time ran out during the last `lookbackMs`. */
   async closeEndedRooms(lookbackMs: number): Promise<void> {
     if (!this.rooms.enabled) return;
     const to = this.clock.now().getTime() - CALL_CLOSES_AFTER_MS;
-    const ended = await this.repository.findSessionsEndedBetween(
+    const ended = await this.repository.findSessionsToClose(
       new Date(to - lookbackMs),
       new Date(to),
     );

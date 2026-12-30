@@ -7,9 +7,12 @@ import { LivekitRooms } from './livekit-rooms.js';
 const SECRET = 'test-only-secret';
 
 function rooms(values: Record<string, string>): LivekitRooms {
-  return new LivekitRooms({
-    get: (key: string) => values[key],
-  } as unknown as ConfigService);
+  return new LivekitRooms(
+    {
+      get: (key: string) => values[key],
+    } as unknown as ConfigService,
+    { now: () => new Date() },
+  );
 }
 
 const configured = () =>

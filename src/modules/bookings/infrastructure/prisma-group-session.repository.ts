@@ -23,6 +23,7 @@ const groupInclude = {
   offering: { select: { title: true, description: true } },
   mentor: {
     select: {
+      status: true,
       headline: true,
       user: { select: { id: true, firstName: true, lastName: true } },
     },
@@ -98,7 +99,8 @@ export class PrismaGroupSessionRepository implements GroupSessionRepositoryPort 
     const records = await this.prisma.session.findMany({
       where: {
         status: 'open',
-        endsAt: { gt: now },
+        // Her own list keeps it while the room is still open.
+        endsAt: { gt: mentorId ? new Date(now.getTime() - 30 * 60_000) : now },
         offering: { type: 'group', active: true },
         mentor: { status: 'approved', user: { status: 'active' } },
         ...(mentorId ? { mentorId } : {}),
@@ -147,10 +149,14 @@ export class PrismaGroupSessionRepository implements GroupSessionRepositoryPort 
         where: { id: sessionId },
         include: groupInclude,
       });
-      if (session.status !== 'open' || session.endsAt <= now) {
+      if (
+        session.status !== 'open' ||
+        session.endsAt <= now ||
+        session.mentor.status !== 'approved'
+      ) {
         throw new GroupSessionClosedError();
       }
-      // Removed by the mentor: she decided, so the door stays closed.
+      // Removed by the mentor or the team: the door stays closed.
       const removed = await tx.booking.findFirst({
         where: {
           sessionId,

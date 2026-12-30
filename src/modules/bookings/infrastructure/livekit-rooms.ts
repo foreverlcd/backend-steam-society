@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { CLOCK, type Clock } from '../../../shared/clock/clock.js';
 import type {
   VideoRoomAccess,
   VideoRoomGuest,
@@ -28,7 +29,10 @@ export class LivekitRooms implements VideoRoomPort {
   private readonly apiKey: string;
   private readonly apiSecret: string;
 
-  constructor(config: ConfigService) {
+  constructor(
+    config: ConfigService,
+    @Inject(CLOCK) private readonly clock: Clock,
+  ) {
     this.url = (config.get<string>('LIVEKIT_URL') ?? '').replace(/\/+$/, '');
     this.apiKey = config.get<string>('LIVEKIT_API_KEY') ?? '';
     this.apiSecret = config.get<string>('LIVEKIT_API_SECRET') ?? '';
@@ -64,8 +68,8 @@ export class LivekitRooms implements VideoRoomPort {
     await this.quietly('DeleteRoom', room, { roomCreate: true }, { room });
   }
 
-  async remove(room: string, identity: string): Promise<void> {
-    await this.quietly(
+  async remove(room: string, identity: string): Promise<boolean> {
+    return this.quietly(
       'RemoveParticipant',
       room,
       { roomAdmin: true, room },
@@ -102,14 +106,16 @@ export class LivekitRooms implements VideoRoomPort {
     room: string,
     grant: Record<string, unknown>,
     body: Record<string, unknown>,
-  ): Promise<void> {
-    if (!this.enabled) return;
+  ): Promise<boolean> {
+    if (!this.enabled) return true;
     try {
       await this.call(method, grant, body);
+      return true;
     } catch (error) {
       this.logger.warn(
         `LiveKit ${method} failed for ${room}: ${error instanceof Error ? error.message : 'UnknownError'}`,
       );
+      return false;
     }
   }
 
@@ -124,7 +130,7 @@ export class LivekitRooms implements VideoRoomPort {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${this.sign(
-            Math.floor(Date.now() / 1000) + SERVER_TOKEN_SECONDS,
+            this.seconds() + SERVER_TOKEN_SECONDS,
             { video: grant },
           )}`,
           'Content-Type': 'application/json',
@@ -139,6 +145,10 @@ export class LivekitRooms implements VideoRoomPort {
     return response.json();
   }
 
+  private seconds(): number {
+    return Math.floor(this.clock.now().getTime() / 1000);
+  }
+
   private sign(exp: number, claims: Record<string, unknown>): string {
     const encode = (value: unknown) =>
       Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -146,7 +156,7 @@ export class LivekitRooms implements VideoRoomPort {
       ...claims,
       iss: this.apiKey,
       // Tolerates a server clock slightly behind ours.
-      nbf: Math.floor(Date.now() / 1000) - 10,
+      nbf: this.seconds() - 10,
       exp,
     })}`;
     const signature = createHmac('sha256', this.apiSecret)

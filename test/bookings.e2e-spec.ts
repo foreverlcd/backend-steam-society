@@ -1443,7 +1443,8 @@ describe('Bookings (e2e)', () => {
       const guest = claims(seat.body.room.token);
 
       expect(guest.video.room).toBe(host.video.room);
-      expect(guest.sub).toBe(mentee.userId);
+      // Others see this id: it must not lead to the account behind it.
+      expect(guest.sub).toBe(body.bookingId);
       expect(host.video.canPublishSources).toContain('screen_share');
       expect(guest.video.canPublishSources).not.toContain('screen_share');
 
@@ -1463,6 +1464,51 @@ describe('Bookings (e2e)', () => {
         .set('Cookie', mentee.cookie)
         .send({ kind: 'candidate', candidate: null })
         .expect(409);
+    });
+
+    it('reports another participant by her seat, without her user id', async () => {
+      const mentor = await createMentor();
+      const group = await createGroup(mentor);
+      const [one, two] = [await createMentee(), await createMentee()];
+      await join(one, group.id).expect(201);
+      const seat = await join(two, group.id).expect(201);
+      const outsider = await createMentee();
+      const report = (cookie: string) =>
+        http().post('/v1/reports').set('Cookie', cookie).send({
+          groupSeatId: seat.body.bookingId,
+          reason: 'harassment',
+        });
+
+      const sent = await report(one.cookie).expect(201);
+      expect(JSON.stringify(sent.body)).not.toContain(two.userId);
+      const stored = await prisma.report.findUniqueOrThrow({
+        where: { id: sent.body.id },
+      });
+      expect(stored.reportedUserId).toBe(two.userId);
+      await report(outsider.cookie).expect(404);
+    });
+
+    it('takes nobody else once the mentor is no longer approved', async () => {
+      const mentor = await createMentor();
+      const group = await createGroup(mentor);
+      const mentee = await createMentee();
+      await prisma.mentorProfile.update({
+        where: { userId: mentor.userId },
+        data: { status: 'suspended' },
+      });
+      const late = await join(mentee, group.id).expect(409);
+      expect(late.body.code).toBe('GROUP_SESSION_CLOSED');
+    });
+
+    it('one seat cannot close the session as a no-show', async () => {
+      const mentor = await createMentor();
+      const group = await createGroup(mentor);
+      const mentee = await createMentee();
+      const { body } = await join(mentee, group.id).expect(201);
+      await http()
+        .post(`/v1/bookings/${body.bookingId}/no-show`)
+        .set('Cookie', mentee.cookie)
+        .expect(403);
     });
 
     it('someone the mentor removes cannot come back', async () => {

@@ -130,3 +130,22 @@ describe('CallsService.info without a video server', () => {
     });
   });
 });
+
+describe('CallsService.keepRemovedOut', () => {
+  it('puts out again whoever lost her seat in an open group', async () => {
+    const remove = vi.fn().mockResolvedValue(true);
+    const findSeatsLeftInOpenGroups = vi
+      .fn()
+      .mockResolvedValue([{ id: 'seat', sessionId: 's1' }]);
+    const service = new CallsService(
+      { findSeatsLeftInOpenGroups } as unknown as BookingRepositoryPort,
+      {} as CallSignalingPort,
+      {} as IceServersPort,
+      { now: () => NOW },
+      { enabled: true, remove } as unknown as VideoRoomPort,
+      {} as GroupSessionRepositoryPort,
+    );
+    await service.keepRemovedOut();
+    expect(remove).toHaveBeenCalledWith('session-s1', 'seat');
+  });
+});

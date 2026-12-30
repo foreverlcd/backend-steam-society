@@ -172,8 +172,9 @@ describe('BookingsService', () => {
       expireDue: vi.fn(),
       findDueReminders: vi.fn().mockResolvedValue([]),
       findOpenForParticipant: vi.fn().mockResolvedValue([]),
-      closeGroupSessionsOf: vi.fn().mockResolvedValue(undefined),
-      findSessionsEndedBetween: vi.fn().mockResolvedValue([]),
+      closeGroupSessionsOf: vi.fn().mockResolvedValue([]),
+      findSeatsLeftInOpenGroups: vi.fn().mockResolvedValue([]),
+      findSessionsToClose: vi.fn().mockResolvedValue([]),
       markReminded: vi.fn().mockResolvedValue(undefined),
     };
     scheduling = {
