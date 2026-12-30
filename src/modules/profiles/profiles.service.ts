@@ -6,8 +6,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ZodError } from 'zod';
 import { CLOCK, type Clock } from '../../shared/clock/clock.js';
+import { EmailOutbox } from '../../shared/mail/email-outbox.service.js';
 import type { AuthUser } from '../auth/auth.types.js';
 import {
   InvalidMentorStatusTransitionError,
@@ -15,6 +17,7 @@ import {
   type MentorStatus,
   type MentorStatusEvent,
 } from './domain/mentor-status.js';
+import { mentorReviewEmail } from './mentor-review-email.js';
 import { getOnboardingCompletion } from './onboarding.completion.js';
 import {
   getOnboardingConfig,
@@ -106,10 +109,16 @@ export interface MatchingMentorCandidate extends PublicMentorProfile {
 
 @Injectable()
 export class ProfilesService {
+  private readonly appUrl: string;
+
   constructor(
     private readonly profiles: ProfilesRepository,
     @Inject(CLOCK) private readonly clock: Clock,
-  ) {}
+    private readonly outbox: EmailOutbox,
+    config: ConfigService,
+  ) {
+    this.appUrl = config.getOrThrow<string>('APP_URL').replace(/\/+$/, '');
+  }
 
   async getProfile(user: AuthUser): Promise<{
     role: OnboardingRole;
@@ -477,6 +486,24 @@ export class ProfilesService {
           ...(reason ? { reason } : {}),
         },
       });
+
+      if (event === 'approve' || event === 'reject') {
+        const mentor = await this.profiles.findMentorContact(mentorId, tx);
+
+        // Queued with the decision: both are saved or neither is.
+        if (mentor?.status === 'active') {
+          await this.outbox.enqueue(
+            mentorReviewEmail({
+              decision: event,
+              to: mentor.email,
+              firstName: mentor.firstName,
+              reason,
+              appUrl: this.appUrl,
+            }),
+            tx,
+          );
+        }
+      }
     });
 
     const profile = await this.profiles.findMentorProfile(mentorId);

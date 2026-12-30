@@ -107,6 +107,7 @@ flowchart TD
 - Pantallas en `../frontend-steam-society/src/app/(focus)/onboarding` (sin menú), `(app)/dashboard/*` y `(app)/admin`; los horarios y charlas se cambian después en `/dashboard/availability` y `/dashboard/offerings`; el menú sale de `src/components/layout/app-header.tsx`.
 - Aceptar una reserva gratuita exige `meetingUrl`: la API no genera enlaces de video (`docs/04-STATE-MACHINES.md`).
 - `complete` solo es válido desde `endsAt`; `no-show` solo después de `startsAt` (guardas en `booking-status.ts`).
+- Aprobar o rechazar le envía un correo a la mentora (`mentor-review-email.ts`), encolado en la misma transacción.
 - Solo perfiles `approved` aparecen en el catálogo y en las recomendaciones; el admin también puede `suspend` y `reactivate`.
 
 ## 6. Ciclo de vida de la reserva

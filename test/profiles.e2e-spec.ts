@@ -52,7 +52,7 @@ describe('Profiles and onboarding (e2e)', () => {
 
   beforeEach(async () => {
     await prisma.$executeRawUnsafe(
-      'TRUNCATE TABLE "audit_log", "onboarding_response", "mentee_language", "mentor_language", "mentee_interest", "mentor_area", "mentee_profile", "mentor_profile", "password_reset_token", "auth_session", "user" CASCADE',
+      'TRUNCATE TABLE "email_outbox", "audit_log", "onboarding_response", "mentee_language", "mentor_language", "mentee_interest", "mentor_area", "mentee_profile", "mentor_profile", "password_reset_token", "auth_session", "user" CASCADE',
     );
   });
 
@@ -337,6 +337,17 @@ describe('Profiles and onboarding (e2e)', () => {
       .post(`/v1/admin/mentors/${pending.body.items[0].userId}/approve`)
       .set('Cookie', admin.cookie)
       .expect(409);
+
+    // One e-mail for the approval, none for the refused repetition.
+    const reviewed = await prisma.user.findUniqueOrThrow({
+      where: { id: pending.body.items[0].userId },
+    });
+    expect(
+      await prisma.emailOutbox.findMany({
+        where: { kind: { startsWith: 'mentor.' } },
+        select: { kind: true, toAddress: true },
+      }),
+    ).toEqual([{ kind: 'mentor.approved', toAddress: reviewed.email }]);
   });
 
   it('returns the full mentor detail with onboarding answers for admin review', async () => {
@@ -423,6 +434,10 @@ describe('Profiles and onboarding (e2e)', () => {
       status: 'rejected',
       rejectionReason: 'Falta detalle en la experiencia',
     });
+    const mail = await prisma.emailOutbox.findFirstOrThrow({
+      where: { kind: 'mentor.changes_requested' },
+    });
+    expect(mail.body).toContain('Falta detalle en la experiencia');
 
     await submitMentor(mentor.cookie);
 
