@@ -1,11 +1,19 @@
 export const NOTIFICATIONS_PORT = Symbol('NOTIFICATIONS_PORT');
 
 export type BookingNotificationType =
-  'requested' | 'accepted' | 'declined' | 'cancelled' | 'expired' | 'reminder';
+  | 'requested'
+  | 'accepted'
+  | 'declined'
+  | 'cancelled'
+  | 'expired'
+  | 'reminder'
+  | 'group_joined';
 
 export interface BookingNotification {
   type: BookingNotificationType;
   bookingId: string;
+  /** Page of the call; by default the one of the booking. */
+  callPath?: string;
   recipientEmail: string;
   recipientName: string;
   counterpartName: string;

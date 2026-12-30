@@ -14,12 +14,24 @@ export type BlockUserBody = z.infer<typeof blockUserSchema>;
 
 export const createReportSchema = z
   .object({
-    reportedUserId: z.uuid(),
+    reportedUserId: z.uuid().optional(),
     bookingId: z.uuid().optional(),
+    /**
+     * Another person of the same group session, by her seat: participants do
+     * not get each other's user id (ADR-030).
+     */
+    groupSeatId: z.uuid().optional(),
     reason: z.enum(REPORT_REASONS),
     details: z.string().trim().min(1).max(2000).optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (body) =>
+      body.groupSeatId
+        ? !body.reportedUserId && !body.bookingId
+        : Boolean(body.reportedUserId),
+    { message: 'send reportedUserId or groupSeatId' },
+  );
 export type CreateReportBody = z.infer<typeof createReportSchema>;
 
 export const listReportsQuerySchema = z

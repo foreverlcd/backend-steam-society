@@ -95,6 +95,17 @@ export class BookingsController {
     return this.bookings.cancel(user, id, body);
   }
 
+  /** Takes a person out of a group session; she cannot join it again. */
+  @Post(':id/remove')
+  @HttpCode(204)
+  @Roles('mentor')
+  remove(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.bookings.removeFromGroup(user, id);
+  }
+
   @Post(':id/complete')
   @HttpCode(200)
   @Roles('mentor')

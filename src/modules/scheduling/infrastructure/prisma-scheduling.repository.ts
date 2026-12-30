@@ -19,7 +19,8 @@ export class PrismaSchedulingRepository implements SchedulingRepositoryPort {
 
   async listOfferings(mentorId: string): Promise<Offering[]> {
     const records = await this.prisma.offering.findMany({
-      where: { mentorId },
+      // Group sessions have their own screens (bookings module).
+      where: { mentorId, type: 'one_to_one' },
       orderBy: { createdAt: 'desc' },
     });
 
@@ -36,6 +37,7 @@ export class PrismaSchedulingRepository implements SchedulingRepositoryPort {
     const records = await this.prisma.offering.findMany({
       where: {
         mentorId: { in: mentorIds },
+        type: 'one_to_one',
         active: true,
         archivedAt: null,
       },
@@ -50,7 +52,7 @@ export class PrismaSchedulingRepository implements SchedulingRepositoryPort {
     offeringId: string,
   ): Promise<Offering | null> {
     const record = await this.prisma.offering.findFirst({
-      where: { id: offeringId, mentorId },
+      where: { id: offeringId, mentorId, type: 'one_to_one' },
     });
 
     return record ? toOffering(record) : null;
@@ -126,11 +128,7 @@ export class PrismaSchedulingRepository implements SchedulingRepositoryPort {
 
     const records = await this.prisma.availabilityRule.findMany({
       where: { userId: { in: userIds } },
-      orderBy: [
-        { userId: 'asc' },
-        { weekday: 'asc' },
-        { startTime: 'asc' },
-      ],
+      orderBy: [{ userId: 'asc' }, { weekday: 'asc' }, { startTime: 'asc' }],
     });
 
     return records.map(toAvailabilityRule);
@@ -174,6 +172,7 @@ export class PrismaSchedulingRepository implements SchedulingRepositoryPort {
       where: {
         id: offeringId,
         mentorId,
+        type: 'one_to_one',
         active: true,
         archivedAt: null,
       },

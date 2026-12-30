@@ -20,7 +20,7 @@ export class MailNotificationsAdapter implements NotificationsPort {
   /** The in-app call, plus the external link if the mentor shared one. */
   private callLines(notification: BookingNotification): string[] {
     const lines = [
-      `Videollamada en Steam Society (se abre 15 minutos antes): ${this.appUrl}/call/${notification.bookingId}`,
+      `Videollamada en Steam Society (se abre 15 minutos antes): ${this.appUrl}${notification.callPath ?? `/call/${notification.bookingId}`}`,
     ];
     if (notification.meetingUrl) {
       lines.push(
@@ -61,6 +61,20 @@ export class MailNotificationsAdapter implements NotificationsPort {
             `Hola ${notification.recipientName}:`,
             `${notification.counterpartName} aceptó tu solicitud de mentoría "${notification.offeringTitle}" para el ${when}.`,
             ...this.callLines(notification),
+          ].join('\n\n'),
+        });
+        return;
+
+      case 'group_joined':
+        await this.mailer.send({
+          kind: 'booking.group_joined',
+          to: notification.recipientEmail,
+          subject: 'Tienes un lugar en una reunión de Steam Society',
+          text: [
+            `Hola ${notification.recipientName}:`,
+            `Ya tienes tu lugar en la reunión "${notification.offeringTitle}" con ${notification.counterpartName}, el ${when}.`,
+            ...this.callLines(notification),
+            'Si no puedes asistir, cancela desde Steam Society para dejar tu lugar a otra persona.',
           ].join('\n\n'),
         });
         return;

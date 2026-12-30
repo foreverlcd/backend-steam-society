@@ -16,6 +16,7 @@ import {
 } from './ports/booking.repository.js';
 import type { MenteeProfilePort } from './ports/mentee-profile.port.js';
 import type { NotificationsPort } from './ports/notifications.port.js';
+import type { VideoRoomPort } from './ports/video-room.port.js';
 import type { CallSignalingPort } from './ports/call-signaling.port.js';
 
 const NOW = new Date('2026-11-02T12:00:00.000Z');
@@ -111,6 +112,7 @@ function makeBooking(overrides: Partial<Booking> = {}): Booking {
     },
     offering: {
       id: offering.id,
+      type: 'one_to_one',
       title: offering.title,
       durationMinutes: offering.durationMinutes,
       isFree: offering.isFree,
@@ -151,6 +153,10 @@ describe('BookingsService', () => {
   let menteeProfile: MockPort<MenteeProfilePort>;
   let notifications: MockPort<NotificationsPort>;
   let calls: MockPort<CallSignalingPort>;
+  let rooms: {
+    close: ReturnType<typeof vi.fn>;
+    remove: ReturnType<typeof vi.fn>;
+  };
   let service: BookingsService;
 
   beforeEach(() => {
@@ -166,6 +172,9 @@ describe('BookingsService', () => {
       expireDue: vi.fn(),
       findDueReminders: vi.fn().mockResolvedValue([]),
       findOpenForParticipant: vi.fn().mockResolvedValue([]),
+      closeGroupSessionsOf: vi.fn().mockResolvedValue([]),
+      findSeatsLeftInOpenGroups: vi.fn().mockResolvedValue([]),
+      findSessionsToClose: vi.fn().mockResolvedValue([]),
       markReminded: vi.fn().mockResolvedValue(undefined),
     };
     scheduling = {
@@ -182,6 +191,7 @@ describe('BookingsService', () => {
       }),
     };
     menteeProfile = { exists: vi.fn().mockResolvedValue(true) };
+    rooms = { close: vi.fn(), remove: vi.fn() };
     calls = { join: vi.fn(), send: vi.fn(), end: vi.fn() };
     notifications = {
       send: vi.fn().mockResolvedValue(undefined),
@@ -196,6 +206,7 @@ describe('BookingsService', () => {
       { now: () => NOW },
       { getOrThrow: () => 48 } as unknown as ConfigService,
       calls as unknown as CallSignalingPort,
+      rooms as unknown as VideoRoomPort,
     );
   });
 

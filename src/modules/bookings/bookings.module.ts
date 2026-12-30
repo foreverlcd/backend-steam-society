@@ -5,6 +5,13 @@ import { PrismaModule } from '../../shared/prisma/prisma.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { ProfilesModule } from '../profiles/profiles.module.js';
 import { SchedulingModule } from '../scheduling/scheduling.module.js';
+import { GROUP_SESSION_REPOSITORY } from './application/ports/group-session.repository.js';
+import { VIDEO_ROOM_PORT } from './application/ports/video-room.port.js';
+import { GroupSessionsService } from './application/group-sessions.service.js';
+import { LivekitRooms } from './infrastructure/livekit-rooms.js';
+import { PrismaGroupSessionRepository } from './infrastructure/prisma-group-session.repository.js';
+import { VideoRoomsTask } from './infrastructure/video-rooms.task.js';
+import { GroupSessionsController } from './presentation/group-sessions.controller.js';
 import { BookingsService } from './application/bookings.service.js';
 import { CallsService } from './application/calls.service.js';
 import {
@@ -27,11 +34,18 @@ import { BookingsPersonalData } from './infrastructure/bookings-personal-data.js
 
 @Module({
   imports: [PrismaModule, SchedulingModule, ProfilesModule, AuthModule],
-  controllers: [BookingsController, CallsController],
+  controllers: [BookingsController, CallsController, GroupSessionsController],
   providers: [
     BookingsPersonalData,
     BookingsService,
     CallsService,
+    GroupSessionsService,
+    VideoRoomsTask,
+    { provide: VIDEO_ROOM_PORT, useClass: LivekitRooms },
+    {
+      provide: GROUP_SESSION_REPOSITORY,
+      useClass: PrismaGroupSessionRepository,
+    },
     { provide: CALL_SIGNALING_PORT, useClass: InMemoryCallSignaling },
     { provide: ICE_SERVERS_PORT, useClass: ConfiguredIceServers },
     BookingsExpirationTask,

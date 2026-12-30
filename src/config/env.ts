@@ -32,6 +32,14 @@ const envSchema = z
     // e.g. turn:turn.example.org:3478,turns:turn.example.org:5349.
     CALL_TURN_SHARED_SECRET: z.string().min(32).optional(),
     CALL_TURN_URLS: z.string().min(1).optional(),
+    // Video rooms (LiveKit Cloud or self-hosted, ADR-030): the three together.
+    // Without them 1:1 calls go peer to peer and group sessions are off.
+    LIVEKIT_URL: z
+      .string()
+      .regex(/^wss?:\/\/\S+$/, 'must start with wss:// (or ws:// locally)')
+      .optional(),
+    LIVEKIT_API_KEY: z.string().min(1).optional(),
+    LIVEKIT_API_SECRET: z.string().min(1).optional(),
     ADMIN_EMAIL: z.email().optional(),
     ADMIN_PASSWORD: z.string().min(12).optional(),
     NODE_ENV: z.string().optional(),
@@ -63,6 +71,19 @@ const envSchema = z
     // How often the outbox sender runs; 0 turns it off (e2e tests drive it).
     EMAIL_DISPATCH_INTERVAL_MS: z.coerce.number().int().min(0).default(10_000),
   })
+  .refine(
+    (env) =>
+      new Set([
+        Boolean(env.LIVEKIT_URL),
+        Boolean(env.LIVEKIT_API_KEY),
+        Boolean(env.LIVEKIT_API_SECRET),
+      ]).size === 1,
+    {
+      path: ['LIVEKIT_URL'],
+      message:
+        'set LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET together',
+    },
+  )
   .refine(
     (env) =>
       !(env.NODE_ENV === 'production' && env.PAYMENTS_PROVIDER === 'fake'),

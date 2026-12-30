@@ -1,4 +1,5 @@
 import {
+  BadGatewayException,
   BadRequestException,
   ConflictException,
   ForbiddenException,
@@ -130,5 +131,53 @@ export function bookingNotAwaitingPayment(): ConflictException {
     statusCode: 409,
     code: 'BOOKING_NOT_AWAITING_PAYMENT',
     message: 'The booking is not waiting for a payment',
+  });
+}
+
+export function groupSessionNotFound(): NotFoundException {
+  return new NotFoundException({
+    statusCode: 404,
+    code: 'GROUP_SESSION_NOT_FOUND',
+    message: 'The group session does not exist',
+  });
+}
+
+export function groupSessionFull(): ConflictException {
+  return new ConflictException({
+    statusCode: 409,
+    code: 'GROUP_SESSION_FULL',
+    message: 'The group session has no seats left',
+  });
+}
+
+export function groupSessionClosed(): ConflictException {
+  return new ConflictException({
+    statusCode: 409,
+    code: 'GROUP_SESSION_CLOSED',
+    message: 'The group session is not open to new people',
+  });
+}
+
+export function groupSessionInvalidStart(): BadRequestException {
+  return new BadRequestException({
+    statusCode: 400,
+    code: 'GROUP_SESSION_INVALID_START',
+    message: 'The session must start in the future, within 90 days',
+  });
+}
+
+export function groupSessionsDisabled(): ConflictException {
+  return new ConflictException({
+    statusCode: 409,
+    code: 'GROUP_SESSIONS_DISABLED',
+    message: 'Group sessions need the video server to be configured',
+  });
+}
+
+export function videoRoomUnreachable(): BadGatewayException {
+  return new BadGatewayException({
+    statusCode: 502,
+    code: 'VIDEO_ROOM_UNREACHABLE',
+    message: 'The seat was withdrawn but the video server did not answer',
   });
 }

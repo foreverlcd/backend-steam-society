@@ -87,6 +87,16 @@ export class BookingsPersonalData
     await lockAsMentor(tx, userId);
     assertNoOpenBookings(await countOpenBookings(tx, userId, now));
 
+    // Group sessions nobody joined: there is no booking to close first.
+    await tx.session.updateMany({
+      where: {
+        mentorId: userId,
+        status: 'open',
+        endsAt: { gt: now },
+        offering: { type: 'group' },
+      },
+      data: { status: 'cancelled' },
+    });
     await tx.booking.updateMany({
       where: { menteeId: userId },
       data: { message: null },

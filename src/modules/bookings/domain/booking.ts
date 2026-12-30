@@ -25,6 +25,7 @@ export interface BookingParticipant {
 
 export interface BookingOffering {
   id: string;
+  type: 'one_to_one' | 'group';
   title: string;
   durationMinutes: number;
   isFree: boolean;
