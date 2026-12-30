@@ -93,6 +93,7 @@ export const mentorProfileUpdateSchema = z
     headline: z.string().trim().min(1).max(160).nullable().optional(),
     bio: z.string().trim().max(4000).nullable().optional(),
     yearsExperience: z.number().int().min(0).max(80).nullable().optional(),
+    minNoticeHours: z.number().int().min(1).max(168).optional(),
     areaIds: z.array(z.uuid()).max(5).optional(),
   })
   .strict();
@@ -151,12 +152,7 @@ export const publicMentorQuerySchema = z
       .enum(['true', 'false'])
       .transform((value) => value === 'true')
       .optional(),
-    maxPriceMinor: z.coerce
-      .number()
-      .int()
-      .min(0)
-      .max(2_147_483_647)
-      .optional(),
+    maxPriceMinor: z.coerce.number().int().min(0).max(2_147_483_647).optional(),
     currency: z
       .string()
       .regex(/^[A-Z]{3}$/, 'Expected an ISO 4217 code')

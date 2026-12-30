@@ -93,6 +93,7 @@ export interface MentorProfileData {
   headline?: string | null;
   bio?: string | null;
   yearsExperience?: number | null;
+  minNoticeHours?: number;
   country?: string | null;
   city?: string | null;
 }

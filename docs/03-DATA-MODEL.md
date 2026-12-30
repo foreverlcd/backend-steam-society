@@ -218,7 +218,7 @@ Enums: `user_role(mentee, mentor, admin)` · `user_status(pending_verification, 
 
 **Implementado en 1.3**
 - `language.code` es `varchar(2)` en minúsculas (`CHECK`); los idiomas iniciales son `es`, `en` y `qu`.
-- `mentor_profile` y `mentee_profile` permiten campos nulos mientras el perfil está en borrador. `mentor_profile.status` nace en `draft`; `min_notice_hours` y `max_advance_days` tienen defaults 24 y 60.
+- `mentor_profile` y `mentee_profile` permiten campos nulos mientras el perfil está en borrador. `mentor_profile.status` nace en `draft`; `min_notice_hours` y `max_advance_days` tienen defaults 24 y 60. La mentora edita `min_notice_hours` con `PUT /v1/me/profile` (`minNoticeHours`, entero de 1 a 168).
 - `mentor_area` y `mentee_interest` guardan el área principal (raíz) y las subáreas elegidas. La jerarquía se valida en el servicio: la principal debe ser raíz activa y cada subárea debe ser hija activa de esa raíz.
 - `onboarding_response` guarda cada respuesta con `version`; la versión vigente es `ONBOARDING_VERSION = 1`. Las respuestas se actualizan por `(user_id, question_code)`.
 - Proyección de onboarding a columnas tipadas: `country`, `city`; `years_experience` toma el límite inferior del rango (`3-5` → 3, `6-9` → 6, `10+` → 10); `career_stage` guarda la etapa exacta de la mentee; `education_level` conserva la proyección gruesa (`school` → `school`, `preuniversity` → `other`, `university` → `undergraduate`, `early_career` → `career_change`) para compatibilidad. La respuesta original queda en `onboarding_response`.
