@@ -4,6 +4,8 @@ import type { AuthUser } from '../../auth/auth.types.js';
 import type { Booking } from '../domain/booking.js';
 import { CallsService } from './calls.service.js';
 import type { BookingRepositoryPort } from './ports/booking.repository.js';
+import type { GroupSessionRepositoryPort } from './ports/group-session.repository.js';
+import type { VideoRoomPort } from './ports/video-room.port.js';
 import type {
   CallSignalingPort,
   IceServersPort,
@@ -29,6 +31,7 @@ function openBooking(): Booking {
     id: 'booking-1',
     menteeId: 'mentee-1',
     status: 'confirmed',
+    offering: { type: 'one_to_one' },
     session: {
       mentorId: 'mentor-1',
       status: 'open',
@@ -59,6 +62,8 @@ describe('CallsService.join session check', () => {
       signaling,
       {} as IceServersPort,
       clock,
+      { enabled: false } as VideoRoomPort,
+      {} as GroupSessionRepositoryPort,
     );
   });
 
@@ -99,5 +104,48 @@ describe('CallsService.join session check', () => {
 
     await vi.advanceTimersByTimeAsync(5 * 25_000);
     expect(completed).toBe(false);
+  });
+});
+
+describe('CallsService.info without a video server', () => {
+  it('keeps 1:1 calls working peer to peer', async () => {
+    const stun = [{ urls: ['stun:example.org'] }];
+    const service = new CallsService(
+      {
+        findById: async () => ({
+          ...openBooking(),
+          mentor: { firstName: 'Ana', lastName: null },
+        }),
+      } as unknown as BookingRepositoryPort,
+      {} as CallSignalingPort,
+      { forCall: async () => stun } as unknown as IceServersPort,
+      { now: () => NOW },
+      { enabled: false } as VideoRoomPort,
+      {} as GroupSessionRepositoryPort,
+    );
+    await expect(service.info(mentee, 'booking-1')).resolves.toMatchObject({
+      open: true,
+      room: null,
+      iceServers: stun,
+    });
+  });
+});
+
+describe('CallsService.keepRemovedOut', () => {
+  it('puts out again whoever lost her seat in an open group', async () => {
+    const remove = vi.fn().mockResolvedValue(true);
+    const findSeatsLeftInOpenGroups = vi
+      .fn()
+      .mockResolvedValue([{ id: 'seat', sessionId: 's1' }]);
+    const service = new CallsService(
+      { findSeatsLeftInOpenGroups } as unknown as BookingRepositoryPort,
+      {} as CallSignalingPort,
+      {} as IceServersPort,
+      { now: () => NOW },
+      { enabled: true, remove } as unknown as VideoRoomPort,
+      {} as GroupSessionRepositoryPort,
+    );
+    await service.keepRemovedOut();
+    expect(remove).toHaveBeenCalledWith('session-s1', 'seat');
   });
 });

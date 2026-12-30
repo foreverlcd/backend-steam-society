@@ -105,6 +105,10 @@ services:
       # Self-hosted coturn (TURN REST shared secret, same value as coturn's).
       CALL_TURN_SHARED_SECRET:
       CALL_TURN_URLS:
+      # LiveKit (ADR-030): las tres juntas o ninguna.
+      LIVEKIT_URL:
+      LIVEKIT_API_KEY:
+      LIVEKIT_API_SECRET:
     depends_on:
       migrate:
         condition: service_completed_successfully

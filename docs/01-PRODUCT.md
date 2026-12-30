@@ -22,7 +22,7 @@ Una mentora que quiera recibir mentoría necesita otra cuenta con otro correo (d
 - **R-07** Las sesiones gratuitas nunca crean pagos ni asientos en el ledger.
 - **R-08** Pagos y comisiones: Hito 2. La política de cancelación y reembolso es una decisión pendiente (DA-05).
 - **R-09** La fecha de nacimiento se guarda en el registro. Única lógica de menores por ahora: menores de 14 necesitan el consentimiento de madre, padre o tutor (`guardianConsent`), que queda registrado; el resto sigue en DA-01.
-- **R-10** En el MVP las sesiones son 1:1. El modelo admite grupales, pero la API no las expone todavía.
+- **R-10** Las sesiones con solicitud y aprobación son 1:1. Además, una mentora puede abrir reuniones en grupo gratuitas (2 a 50 lugares) en las que las mentees entran sin aprobación (ADR-030).
 - **R-11** Antelación mínima para reservar: 24 h [PLACEHOLDER]. Anticipación máxima: 60 días [PLACEHOLDER].
 - **R-12** Una mentee no puede tener dos reservas activas que se solapen.
 - **R-13** Toda recomendación muestra una razón derivada de los componentes reales del puntaje, nunca redactada libremente por un LLM.
@@ -43,7 +43,7 @@ Una mentora que quiera recibir mentoría necesita otra cuenta con otro correo (d
 | 2 | Pagos en sandbox: cobro, comisión, pago a la mentora, reembolso, ledger de doble entrada, vista de transparencia del admin |
 | 3 | Fotos de perfil (pipeline seguro), chat (WebSockets), reseñas, reportar y bloquear, recordatorios |
 | 4 | Video propio 1:1 (condicional al spike) |
-| Después | Sesiones grupales, cursos en vivo y grabados, sincronización de calendarios (.ics primero), paquetes, multi-moneda, CV y embeddings |
+| Después | Sesiones grupales de pago, cursos en vivo y grabados, sincronización de calendarios (.ics primero), paquetes, multi-moneda, CV y embeddings |
 
 ## Fuera de alcance del MVP
 Cursos, grabación de sesiones, suscripciones y paquetes, app móvil nativa, multi-país, dinero real, lógica de menores, análisis de CV.

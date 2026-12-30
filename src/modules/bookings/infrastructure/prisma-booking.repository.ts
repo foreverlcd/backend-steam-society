@@ -14,7 +14,7 @@ import {
   type CreateBookingData,
 } from '../application/ports/booking.repository.js';
 
-const bookingInclude = {
+export const bookingInclude = {
   session: {
     include: {
       offering: true,
@@ -63,52 +63,7 @@ export class PrismaBookingRepository implements BookingRepositoryPort {
         await lockAsMentee(tx, data.menteeId);
         await lockAsMentor(tx, data.mentorId);
 
-        // Account deletion takes the same locks, so this sees its result: a
-        // deleted mentee or an archived offering cannot get a new booking.
-        const [available] = await tx.$queryRaw<
-          Array<{
-            mentee: boolean;
-            mentor: boolean;
-            offering: boolean;
-            blocked: boolean;
-          }>
-        >`
-          SELECT
-            EXISTS (SELECT 1 FROM "user" WHERE id = ${data.menteeId}::uuid AND status = 'active' AND deleted_at IS NULL) AS mentee,
-            EXISTS (SELECT 1 FROM "user" WHERE id = ${data.mentorId}::uuid AND status = 'active' AND deleted_at IS NULL) AS mentor,
-            EXISTS (SELECT 1 FROM offering WHERE id = ${data.offeringId}::uuid AND active) AS offering,
-            -- Either person blocked the other (ADR-029). Same neutral error:
-            -- the blocked person must not learn about the block.
-            EXISTS (
-              SELECT 1 FROM user_block
-              WHERE (blocker_id = ${data.menteeId}::uuid AND blocked_id = ${data.mentorId}::uuid)
-                 OR (blocker_id = ${data.mentorId}::uuid AND blocked_id = ${data.menteeId}::uuid)
-            ) AS blocked
-        `;
-        if (
-          !available?.mentee ||
-          !available.mentor ||
-          !available.offering ||
-          available.blocked
-        ) {
-          throw new BookingPartyUnavailableError();
-        }
-
-        const menteeOverlap = await tx.$queryRaw<Array<{ exists: boolean }>>`
-          SELECT EXISTS (
-            SELECT 1
-            FROM booking b
-            JOIN session s ON s.id = b.session_id
-            WHERE b.mentee_id = ${data.menteeId}
-              AND b.status IN ('requested', 'awaiting_payment', 'confirmed')
-              AND s.starts_at < ${data.endsAt}
-              AND s.ends_at > ${data.startsAt}
-          ) AS "exists"
-        `;
-
-        if (menteeOverlap[0]?.exists) {
-          throw new MenteeOverlapError();
-        }
+        await assertCanBook(tx, data);
 
         const mentorOverlap = await tx.session.findFirst({
           where: {
@@ -172,7 +127,16 @@ export class PrismaBookingRepository implements BookingRepositoryPort {
   async list(scope: BookingScope): Promise<Booking[]> {
     const where: Prisma.BookingWhereInput = {
       ...(scope.menteeId ? { menteeId: scope.menteeId } : {}),
-      ...(scope.mentorId ? { session: { mentorId: scope.mentorId } } : {}),
+      // The seats of a group are not requests to answer one by one: the
+      // mentor sees them inside the group session.
+      ...(scope.mentorId
+        ? {
+            session: {
+              mentorId: scope.mentorId,
+              offering: { type: 'one_to_one' },
+            },
+          }
+        : {}),
       ...(scope.status ? { status: scope.status } : {}),
       ...(scope.cursor ? { id: { lt: scope.cursor } } : {}),
     };
@@ -325,6 +289,60 @@ export class PrismaBookingRepository implements BookingRepositoryPort {
     return records.map(toBooking);
   }
 
+  async closeGroupSessionsOf(mentorId: string, now: Date): Promise<string[]> {
+    return this.prisma.$transaction(async (tx) => {
+      await lockAsMentor(tx, mentorId);
+      const closed = await tx.session.updateManyAndReturn({
+        where: {
+          mentorId,
+          status: 'open',
+          endsAt: { gt: now },
+          offering: { type: 'group' },
+        },
+        data: { status: 'cancelled' },
+        select: { id: true },
+      });
+      return closed.map(({ id }) => id);
+    });
+  }
+
+  async findSeatsLeftInOpenGroups(
+    startsBefore: Date,
+    endsAfter: Date,
+  ): Promise<Array<{ id: string; sessionId: string }>> {
+    return this.prisma.booking.findMany({
+      where: {
+        status: 'cancelled',
+        session: {
+          status: 'open',
+          startsAt: { lte: startsBefore },
+          endsAt: { gt: endsAfter },
+          offering: { type: 'group' },
+        },
+      },
+      select: { id: true, sessionId: true },
+    });
+  }
+
+  async findSessionsToClose(from: Date, to: Date): Promise<string[]> {
+    const sessions = await this.prisma.session.findMany({
+      where: {
+        OR: [
+          { endsAt: { gt: from, lte: to } },
+          // Cancelled, in case closing its room failed then. Rooms open 15
+          // minutes before the start, 30 after `to` is now.
+          {
+            status: 'cancelled',
+            startsAt: { lte: new Date(to.getTime() + 45 * 60_000) },
+            endsAt: { gt: to },
+          },
+        ],
+      },
+      select: { id: true },
+    });
+    return sessions.map(({ id }) => id);
+  }
+
   async findDueReminders(now: Date, until: Date): Promise<Booking[]> {
     const due = await this.prisma.$queryRaw<Array<{ id: string }>>`
       SELECT b.id
@@ -433,7 +451,7 @@ function toBookingUpdate(
   };
 }
 
-function toBooking(record: BookingRecord): Booking {
+export function toBooking(record: BookingRecord): Booking {
   return {
     id: record.id,
     sessionId: record.sessionId,
@@ -466,6 +484,7 @@ function toBooking(record: BookingRecord): Booking {
     },
     offering: {
       id: record.session.offering.id,
+      type: record.session.offering.type,
       title: record.session.offering.title,
       durationMinutes: record.session.offering.durationMinutes,
       isFree: record.session.offering.isFree,
@@ -489,7 +508,7 @@ function toBooking(record: BookingRecord): Booking {
   };
 }
 
-function isExclusionViolation(error: unknown): boolean {
+export function isExclusionViolation(error: unknown): boolean {
   if (!(error instanceof Prisma.PrismaClientKnownRequestError)) {
     return false;
   }
@@ -529,4 +548,60 @@ export async function lockAsMentor(
   userId: string,
 ): Promise<void> {
   await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${userId}, 2))::text AS locked`;
+}
+
+/** Parties, blocks and overlaps. Call it holding both participants' locks. */
+export async function assertCanBook(
+  tx: Prisma.TransactionClient,
+  data: Pick<
+    CreateBookingData,
+    'menteeId' | 'mentorId' | 'offeringId' | 'startsAt' | 'endsAt'
+  >,
+): Promise<void> {
+  // Account deletion takes the same locks, so this sees its result: a
+  // deleted mentee or an archived offering cannot get a new booking.
+  const [available] = await tx.$queryRaw<
+    Array<{
+      mentee: boolean;
+      mentor: boolean;
+      offering: boolean;
+      blocked: boolean;
+    }>
+  >`
+    SELECT
+      EXISTS (SELECT 1 FROM "user" WHERE id = ${data.menteeId}::uuid AND status = 'active' AND deleted_at IS NULL) AS mentee,
+      EXISTS (SELECT 1 FROM "user" WHERE id = ${data.mentorId}::uuid AND status = 'active' AND deleted_at IS NULL) AS mentor,
+      EXISTS (SELECT 1 FROM offering WHERE id = ${data.offeringId}::uuid AND active) AS offering,
+      -- Either person blocked the other (ADR-029). Same neutral error:
+      -- the blocked person must not learn about the block.
+      EXISTS (
+        SELECT 1 FROM user_block
+        WHERE (blocker_id = ${data.menteeId}::uuid AND blocked_id = ${data.mentorId}::uuid)
+           OR (blocker_id = ${data.mentorId}::uuid AND blocked_id = ${data.menteeId}::uuid)
+      ) AS blocked
+  `;
+  if (
+    !available?.mentee ||
+    !available.mentor ||
+    !available.offering ||
+    available.blocked
+  ) {
+    throw new BookingPartyUnavailableError();
+  }
+
+  const menteeOverlap = await tx.$queryRaw<Array<{ exists: boolean }>>`
+    SELECT EXISTS (
+      SELECT 1
+      FROM booking b
+      JOIN session s ON s.id = b.session_id
+      WHERE b.mentee_id = ${data.menteeId}
+        AND b.status IN ('requested', 'awaiting_payment', 'confirmed')
+        AND s.starts_at < ${data.endsAt}
+        AND s.ends_at > ${data.startsAt}
+    ) AS "exists"
+  `;
+
+  if (menteeOverlap[0]?.exists) {
+    throw new MenteeOverlapError();
+  }
 }

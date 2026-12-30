@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import type { BookingStatus } from '../domain/booking-status.js';
+import {
+  GROUP_MAX_CAPACITY,
+  GROUP_MIN_CAPACITY,
+} from '../domain/group-session.js';
 
 export const bookingStatusSchema = z.enum([
   'requested',
@@ -60,6 +64,26 @@ export const cancelBookingSchema = z
   .strict();
 
 export type CancelBookingBody = z.infer<typeof cancelBookingSchema>;
+
+export const createGroupSessionSchema = z
+  .object({
+    title: z.string().trim().min(1).max(160),
+    description: z.string().trim().max(2000).nullable().optional(),
+    startsAt: z.iso.datetime({ offset: true }),
+    durationMinutes: z.number().int().min(15).max(180),
+    capacity: z.number().int().min(GROUP_MIN_CAPACITY).max(GROUP_MAX_CAPACITY),
+  })
+  .strict();
+
+export type CreateGroupSessionBody = z.infer<typeof createGroupSessionSchema>;
+
+export const listGroupSessionsQuerySchema = z
+  .object({ mentorId: z.uuid().optional() })
+  .strict();
+
+export type ListGroupSessionsQuery = z.infer<
+  typeof listGroupSessionsQuerySchema
+>;
 
 // WebRTC negotiation relayed between the two participants of a call.
 export const callSignalSchema = z.discriminatedUnion('kind', [

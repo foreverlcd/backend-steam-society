@@ -23,3 +23,11 @@ export interface DeclineBookingInput {
 export interface CancelBookingInput {
   reason?: string | null;
 }
+
+export interface CreateGroupSessionInput {
+  title: string;
+  description?: string | null;
+  startsAt: string;
+  durationMinutes: number;
+  capacity: number;
+}

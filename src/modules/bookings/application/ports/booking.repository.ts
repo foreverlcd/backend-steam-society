@@ -96,6 +96,18 @@ export interface BookingRepositoryPort {
   ): Promise<Booking[]>;
   /** Confirmed bookings starting before `until` not reminded yet. */
   findDueReminders(now: Date, until: Date): Promise<Booking[]>;
+  /**
+   * Closes the group sessions of a mentor so nobody else can join; the seats
+   * already taken are bookings and are withdrawn like any other.
+   */
+  closeGroupSessionsOf(mentorId: string, now: Date): Promise<string[]>;
+  /** Seats cancelled in groups that start before and end after these times. */
+  findSeatsLeftInOpenGroups(
+    startsBefore: Date,
+    endsAfter: Date,
+  ): Promise<Array<{ id: string; sessionId: string }>>;
+  /** Sessions ended in the range, or cancelled and not older than it. */
+  findSessionsToClose(from: Date, to: Date): Promise<string[]>;
   /** Records that the reminders of this booking are queued. */
   markReminded(bookingId: string, now: Date): Promise<void>;
 }

@@ -88,7 +88,8 @@ export class SafetyService {
     user: AuthUser,
     input: CreateReportBody,
   ): Promise<{ id: string; status: 'open' }> {
-    await this.assertTarget(user, input.reportedUserId);
+    const { reportedUserId, bookingId } = await this.reportTarget(user, input);
+    await this.assertTarget(user, reportedUserId);
 
     if (input.bookingId) {
       const booking = await this.prisma.booking.findUnique({
@@ -96,7 +97,7 @@ export class SafetyService {
         select: { menteeId: true, session: { select: { mentorId: true } } },
       });
       const pair = booking ? [booking.menteeId, booking.session.mentorId] : [];
-      if (!pair.includes(user.id) || !pair.includes(input.reportedUserId)) {
+      if (!pair.includes(user.id) || !pair.includes(reportedUserId)) {
         throw reportBookingMismatch();
       }
     }
@@ -106,8 +107,8 @@ export class SafetyService {
     const existing = await this.prisma.report.findFirst({
       where: {
         reporterId: user.id,
-        reportedUserId: input.reportedUserId,
-        bookingId: input.bookingId ?? null,
+        reportedUserId,
+        bookingId,
         status: 'open',
       },
       select: { id: true },
@@ -117,8 +118,8 @@ export class SafetyService {
     const report = await this.prisma.report.create({
       data: {
         reporterId: user.id,
-        reportedUserId: input.reportedUserId,
-        bookingId: input.bookingId ?? null,
+        reportedUserId,
+        bookingId,
         reason: input.reason,
         details: input.details ?? null,
         createdAt: this.clock.now(),
@@ -128,6 +129,32 @@ export class SafetyService {
 
     await this.alertModerators(input.reason);
     return { id: report.id, status: 'open' };
+  }
+
+  /** A seat is only good to report someone from a group the user was in. */
+  private async reportTarget(
+    user: AuthUser,
+    input: CreateReportBody,
+  ): Promise<{ reportedUserId: string; bookingId: string | null }> {
+    if (!input.groupSeatId) {
+      if (!input.reportedUserId) throw userNotFound();
+      return {
+        reportedUserId: input.reportedUserId,
+        bookingId: input.bookingId ?? null,
+      };
+    }
+    const seat = await this.prisma.booking.findFirst({
+      where: {
+        id: input.groupSeatId,
+        session: {
+          offering: { type: 'group' },
+          bookings: { some: { menteeId: user.id } },
+        },
+      },
+      select: { id: true, menteeId: true },
+    });
+    if (!seat) throw userNotFound();
+    return { reportedUserId: seat.menteeId, bookingId: seat.id };
   }
 
   /** Neither the reporter's identity nor the details leave the platform. */
