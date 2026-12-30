@@ -12,7 +12,8 @@ El desarrollador pidió reuniones de una mentora con muchas mentees, "como un me
 - **La mentee se une con un toque**: la reserva nace `confirmed`. Mismas reglas que una reserva 1:1 (perfil, correo confirmado, bloqueos, cruces). Los lugares se cuentan con el lock de la mentora tomado.
 - **Entrada**: la mentora por `/call/group/<sessionId>`; la mentee por su reserva, `/call/<bookingId>`. Mismo horario que 1:1 (15 min antes, 30 después).
 - **En la sala**: la mentora silencia a todas, saca personas (no pueden volver) y es la única que comparte pantalla. Las mentees entran con cámara y micrófono apagados y las demás ven solo su nombre y la inicial del apellido.
-- **Pase de entrada de 10 min** y uno nuevo cada vez que se entra: quien fue retirada no vuelve con el anterior.
+- **Pase de entrada de 2 min** y uno nuevo cada vez que se entra. LiveKit autoalojado no anula un pase ya emitido (comprobado con la versión 1.14.1), así que cada minuto se vuelve a sacar a quien ya no tiene lugar mientras la sala esté abierta.
+- **Identidad opaca**: en un grupo, a cada mentee la identifica su reserva y no su usuario. Para reportar a otra participante se envía `groupSeatId`.
 - **Sin SDK en el backend**: JWT HS256 con `node:crypto` y la API HTTP de LiveKit. En la web, `livekit-client`, que se descarga solo al entrar a la sala.
 - **Sin las tres variables `LIVEKIT_*`**: las llamadas 1:1 van de navegador a navegador (ADR-028) y las reuniones en grupo no se ofrecen.
 - Un barrido cada 5 min cierra las salas cuyo horario terminó, para no gastar minutos del plan.
@@ -31,3 +32,4 @@ El desarrollador pidió reuniones de una mentora con muchas mentees, "como un me
 | Fecha | Quién | Qué pasó |
 |---|---|---|
 | 2026-12-29 | opus | Implementado y probado con navegadores reales. |
+| 2026-12-29 | sonnet (revisor) | CAMBIOS en ambos repos. Corregido: la sala mostraba el id de usuario (servía para averiguar el nombre completo de otra mentee), se podía entrar al grupo de una mentora ya no aprobada, pases que seguían sirviendo, sala abierta al suspender a la mentora, textos que prometían correos o bloqueos inexistentes, errores de entrada y tests. No hubo segunda revisión. Sin cambio: subir `LEGAL_VERSION` (queda con DA-04) y paginar las reservas para marcar grupos ya tomados (basta con las 50 más recientes en el piloto). |
