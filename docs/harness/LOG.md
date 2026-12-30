@@ -4,6 +4,7 @@ Cada vez que un agente falla, entrega algo incorrecto o necesita ayuda, se anota
 
 | Fecha | Motor / rol | Qué pasó | Qué le faltó | Qué agregamos |
 |---|---|---|---|---|
+| 2026-12-29 | opus / web (portada) | El build descartó sin aviso una `@media` de altura anidada dentro de `@supports`; los tests y el gate pasaban igual. | Mirar el resultado en el tamaño que la regla protege, no solo el código. | Regla en el `AGENTS.md` del web y captura en apaisado. |
 | 2026-12-29 | opus / UX | Tests, gates y revisión en verde no detectaron que la app era confusa. Agentes que solo ven capturas y no pueden leer el código encontraron los problemas en cada ronda. | Una prueba de uso como parte del harness. | Para cambios de UX: 2 o 3 agentes "usuaria" con una meta concreta, sin acceso al código, antes de fusionar. |
 | 2026-12-29 | codex / reviewer | Cuota agotada hasta el 2027-01-17. | — | Revisar con `sonnet` mientras tanto. |
 | 2026-12-29 | opus / e2e | El puerto 5433 lo usaba otro proyecto. Tres grupos de e2e en paralelo chocaron porque el nombre de la base no sale de `DATABASE_URL`. | Correr e2e sin detener otros contenedores. | Postgres temporal en otro puerto con `DATABASE_URL` por entorno y un `E2E_DATABASE_NAME` por grupo. |
