@@ -51,7 +51,7 @@ No hay módulos `identity`, `notifications` ni `admin`: el backoffice vive en `p
 src/
   main.ts · app.module.ts · app.setup.ts   (Helmet, CORS, sesiones, CSRF)
   config/                    validación de variables de entorno
-  shared/                    núcleo compartido SIN lógica de negocio
+  shared/                    núcleo compartido SIN lógica de negocio Todo pasa por la cola compartida `EmailOutbox` (`shared/mail`); `profiles` y `safety` encolan en ella directamente.
     prisma/                  PrismaService, PrismaModule (NO global)
     clock/                   puerto Clock y SystemClock
     config/                  orígenes web (WEB_ORIGIN)

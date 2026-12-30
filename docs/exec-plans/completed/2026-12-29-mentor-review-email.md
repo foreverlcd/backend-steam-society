@@ -16,4 +16,9 @@ En las pruebas de uso, la mentora dijo que abandonaría mientras esperaba la apr
 - [x] Aprobar y rechazar encolan un solo correo; repetir la aprobación (409) no encola otro.
 - [x] La web dice que se avisará por correo.
 - [x] Probado en local de punta a punta con Mailpit.
-- [x] e2e (115) y gates en verde.
+- [x] e2e (116) y gates en verde.
+
+## Bitácora
+| Fecha | Quién | Qué pasó |
+|---|---|---|
+| 2026-12-29 | sonnet (revisor) | APROBAR. Se añadieron los tests de cuenta suspendida y de suspender/reactivar. Sin sesión, el enlace del correo pasa por el login y termina en el inicio, que muestra el mismo paso: aceptado. |

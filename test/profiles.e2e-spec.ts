@@ -469,6 +469,34 @@ describe('Profiles and onboarding (e2e)', () => {
       .set('Cookie', admin.cookie)
       .expect(200);
     expect(reactivated.body.profile.status).toBe('approved');
+    // Only the review itself is announced.
+    expect(
+      await prisma.emailOutbox.count({
+        where: { kind: { startsWith: 'mentor.' } },
+      }),
+    ).toBe(1);
+  });
+
+  it('does not e-mail a mentor whose account is suspended', async () => {
+    const mentor = await registerAndLogin('mentor');
+    const admin = await createAdmin();
+    await completeMentorOnboarding(mentor.cookie);
+    await submitMentor(mentor.cookie);
+    const mentorId = (await prisma.mentorProfile.findFirstOrThrow()).userId;
+    await prisma.user.update({
+      where: { id: mentorId },
+      data: { status: 'suspended' },
+    });
+
+    await request(app.getHttpServer())
+      .post(`/v1/admin/mentors/${mentorId}/approve`)
+      .set('Cookie', admin.cookie)
+      .expect(200);
+    expect(
+      await prisma.emailOutbox.count({
+        where: { kind: { startsWith: 'mentor.' } },
+      }),
+    ).toBe(0);
   });
 
   it('lets an approved mentor edit the profile without changing status', async () => {
