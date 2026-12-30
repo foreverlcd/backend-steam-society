@@ -72,6 +72,12 @@ import {
   type NotificationsPort,
 } from './ports/notifications.port.js';
 
+import {
+  sessionRoom,
+  VIDEO_ROOM_PORT,
+  type VideoRoomPort,
+} from './ports/video-room.port.js';
+
 const HOUR_MS = 60 * 60 * 1000;
 
 export interface BookingResponse {
@@ -127,11 +133,16 @@ export interface ParticipantResponse {
 /** Reminders go out about one day before the session. */
 export const REMINDER_LEAD_MS = 24 * 3_600_000;
 
-function reminderKeys(bookingId: string): [string, string] {
+export function reminderKeys(bookingId: string): [string, string] {
   return [
     `booking.reminder:${bookingId}:mentee`,
     `booking.reminder:${bookingId}:mentor`,
   ];
+}
+
+/** One reminder for the mentor of a group, not one per seat. */
+export function groupReminderKey(sessionId: string): string {
+  return `session.reminder:${sessionId}:mentor`;
 }
 
 @Injectable()
@@ -154,6 +165,7 @@ export class BookingsService {
     configService: ConfigService,
     @Inject(CALL_SIGNALING_PORT)
     private readonly calls: CallSignalingPort,
+    @Inject(VIDEO_ROOM_PORT) private readonly rooms: VideoRoomPort,
   ) {
     this.ttlHours = configService.getOrThrow<number>(
       'BOOKING_REQUEST_TTL_HOURS',
@@ -366,7 +378,10 @@ export class BookingsService {
     });
 
     await this.withdrawReminders(updated.id);
-    await this.notifyCancelled(updated, actor);
+    // One person leaving a group is not news for the mentor: her list shows it.
+    if (!isGroup(updated) || actor === 'mentor') {
+      await this.notifyCancelled(updated, actor);
+    }
 
     return toBookingResponse(updated);
   }
@@ -494,9 +509,17 @@ export class BookingsService {
           ...base,
           recipientEmail: booking.mentor.email,
           recipientName: displayName(booking.mentor, 'mentora'),
-          counterpartName: displayName(booking.mentee, 'tu mentee'),
           timezone: booking.mentor.timezone,
-          dedupeKey: reminderKeys(booking.id)[1],
+          ...(isGroup(booking)
+            ? {
+                counterpartName: 'tu grupo',
+                callPath: `/call/group/${booking.session.id}`,
+                dedupeKey: groupReminderKey(booking.session.id),
+              }
+            : {
+                counterpartName: displayName(booking.mentee, 'tu mentee'),
+                dedupeKey: reminderKeys(booking.id)[1],
+              }),
         });
         await this.repository.markReminded(booking.id, now);
         // Cancelled while we queued: cancel() may have withdrawn before the
@@ -535,6 +558,10 @@ export class BookingsService {
       input.counterpartId,
       now,
     );
+    if (!input.counterpartId) {
+      // Suspended mentor: nobody else may join while her seats are withdrawn.
+      await this.repository.closeGroupSessionsOf(input.userId, now);
+    }
     let withdrawn = 0;
 
     for (const booking of open) {
@@ -556,6 +583,20 @@ export class BookingsService {
     }
 
     return withdrawn;
+  }
+
+  /** The mentor takes someone out of a group, also while it is running. */
+  async removeFromGroup(user: AuthUser, id: string): Promise<void> {
+    this.assertRole(user, 'mentor', 'remove');
+    const booking = await this.loadForParticipant(user, id);
+    if (!isGroup(booking)) throw bookingForbidden();
+    await this.withdrawOne(booking, {
+      cancelledBy: 'mentor',
+      reason: null,
+      notify: ['mentee'],
+      actorName: displayName(booking.mentor, 'La mentora'),
+      rethrow: true,
+    });
   }
 
   /** Admin cancellation of one booking; both participants are told. */
@@ -756,16 +797,26 @@ export class BookingsService {
     next: BookingStatus,
     data: Omit<BookingTransitionData, 'status'>,
   ): Promise<Booking> {
+    const { sessionStatus, ...ownData } = data;
     try {
       const updated = await this.repository.applyTransition(
         booking.id,
         booking.status,
-        { ...data, status: next },
+        {
+          ...ownData,
+          status: next,
+          // One seat never closes the session of the whole group.
+          ...(sessionStatus && !isGroup(booking) ? { sessionStatus } : {}),
+        },
         this.clock.now(),
       );
       if (booking.status === 'confirmed' && next !== 'confirmed') {
         // Cancelled, completed or no-show: the call is over.
         this.calls.end(booking.id);
+        const room = sessionRoom(booking.session.id);
+        await (isGroup(booking)
+          ? this.rooms.remove(room, booking.menteeId)
+          : this.rooms.close(room));
       }
       return updated;
     } catch (error) {
@@ -988,4 +1039,8 @@ function toParticipantResponse(
     lastName: participant.lastName,
     timezone: participant.timezone,
   };
+}
+
+function isGroup(booking: Booking): boolean {
+  return booking.offering.type === 'group';
 }

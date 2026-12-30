@@ -1178,7 +1178,9 @@ describe('Bookings (e2e)', () => {
         open: true,
         role: 'mentor',
         meetingUrl: null,
-        iceServers: [{ urls: ['stun:stun.cloudflare.com:3478'] }],
+        kind: 'one_to_one',
+        iceServers: [],
+        room: { url: 'ws://127.0.0.1:9' },
       });
       await request(app.getHttpServer())
         .get(`/v1/bookings/${booking.id}/call`)
@@ -1270,6 +1272,276 @@ describe('Bookings (e2e)', () => {
         .expect(409);
     });
   });
+  describe('group sessions', () => {
+    const http = () => request(app.getHttpServer());
+
+    async function createGroup(
+      mentor: UserSession,
+      overrides: Record<string, unknown> = {},
+    ): Promise<{ id: string; seatsLeft: number }> {
+      const response = await http()
+        .post('/v1/group-sessions')
+        .set('Cookie', mentor.cookie)
+        .send({
+          title: 'Cómo es estudiar ingeniería',
+          startsAt: limaInstant(targetDate, 9),
+          durationMinutes: 60,
+          capacity: 2,
+          ...overrides,
+        })
+        .expect(201);
+      return response.body as { id: string; seatsLeft: number };
+    }
+
+    const join = (mentee: UserSession, id: string) =>
+      http().post(`/v1/group-sessions/${id}/join`).set('Cookie', mentee.cookie);
+
+    function claims(token: string) {
+      return JSON.parse(
+        Buffer.from(token.split('.')[1], 'base64url').toString(),
+      ) as {
+        sub: string;
+        name: string;
+        video: { room: string; canPublishSources: string[] };
+      };
+    }
+
+    it('fills the seats, even at the same time, and never beyond', async () => {
+      const mentor = await createMentor();
+      const group = await createGroup(mentor);
+      expect(group.seatsLeft).toBe(2);
+      const mentees = [
+        await createMentee(),
+        await createMentee(),
+        await createMentee(),
+      ];
+
+      const results = await Promise.all(
+        mentees.map((mentee) => join(mentee, group.id)),
+      );
+      expect(results.map(({ status }) => status).sort((a, b) => a - b)).toEqual(
+        [201, 201, 409],
+      );
+      expect(results.find(({ status }) => status === 409)!.body.code).toBe(
+        'GROUP_SESSION_FULL',
+      );
+
+      const list = await http().get('/v1/group-sessions').expect(200);
+      expect(list.body).toMatchObject({
+        enabled: true,
+        items: [{ id: group.id, seatsLeft: 0, mentor: { id: mentor.userId } }],
+      });
+      // Public list: nobody's name or e-mail but the mentor's.
+      expect(JSON.stringify(list.body)).not.toContain('@');
+
+      // One leaves: the seat is free again and the others keep theirs.
+      const leaving = results.findIndex(({ status }) => status === 201);
+      await http()
+        .post(`/v1/bookings/${results[leaving].body.bookingId}/cancel`)
+        .set('Cookie', mentees[leaving].cookie)
+        .send({})
+        .expect(200);
+      const late = mentees[results.findIndex(({ status }) => status === 409)];
+      await join(late, group.id).expect(201);
+      const attendees = await http()
+        .get(`/v1/group-sessions/${group.id}/attendees`)
+        .set('Cookie', mentor.cookie)
+        .expect(200);
+      expect(attendees.body.items).toHaveLength(2);
+    });
+
+    it('keeps groups out of the 1:1 screens and blocks the mentor time', async () => {
+      const { mentor, offering } = await prepareMentorWithOffering();
+      const group = await createGroup(mentor);
+      const mentee = await createMentee();
+      await join(mentee, group.id).expect(201);
+      await join(mentee, group.id).expect(409);
+
+      const mentorBookings = await http()
+        .get('/v1/bookings')
+        .set('Cookie', mentor.cookie)
+        .expect(200);
+      expect(mentorBookings.body.items).toEqual([]);
+      const own = await http()
+        .get('/v1/bookings')
+        .set('Cookie', mentee.cookie)
+        .expect(200);
+      expect(own.body.items).toMatchObject([
+        { status: 'confirmed', offering: { type: 'group' } },
+      ]);
+      const offerings = await http()
+        .get('/v1/me/offerings')
+        .set('Cookie', mentor.cookie)
+        .expect(200);
+      expect(offerings.body.items.map(({ id }: OfferingBody) => id)).toEqual([
+        offering.id,
+      ]);
+
+      const another = await createMentee();
+      const taken = await http()
+        .post('/v1/bookings')
+        .set('Cookie', another.cookie)
+        .send({
+          offeringId: offering.id,
+          startsAt: limaInstant(targetDate, 9),
+        })
+        .expect(409);
+      expect(taken.body.code).toBe('BOOKING_SLOT_TAKEN');
+    });
+
+    it('only lets approved mentors create, in the future', async () => {
+      const mentor = await createMentor();
+      const send = (cookie: string, startsAt: string) =>
+        http().post('/v1/group-sessions').set('Cookie', cookie).send({
+          title: 'Charla',
+          startsAt,
+          durationMinutes: 60,
+          capacity: 10,
+        });
+      const past = await send(
+        mentor.cookie,
+        new Date(Date.now() - 60_000).toISOString(),
+      ).expect(400);
+      expect(past.body.code).toBe('GROUP_SESSION_INVALID_START');
+      await send(
+        (await createMentee()).cookie,
+        limaInstant(targetDate, 9),
+      ).expect(403);
+      await prisma.mentorProfile.update({
+        where: { userId: mentor.userId },
+        data: { status: 'draft' },
+      });
+      await send(mentor.cookie, limaInstant(targetDate, 9)).expect(403);
+    });
+
+    it('puts everybody in the same room, with the mentor as host', async () => {
+      const mentor = await createMentor();
+      const group = await createGroup(mentor);
+      const mentee = await createMentee();
+      const { body } = await join(mentee, group.id).expect(201);
+      const mentorCall = () =>
+        http()
+          .get(`/v1/group-sessions/${group.id}/call`)
+          .set('Cookie', mentor.cookie);
+
+      const early = await mentorCall().expect(200);
+      expect(early.body).toMatchObject({ open: false, room: null });
+
+      await prisma.session.update({
+        where: { id: group.id },
+        data: {
+          startsAt: new Date(Date.now() - 60_000),
+          endsAt: new Date(Date.now() + 3_540_000),
+        },
+      });
+      const host = claims((await mentorCall().expect(200)).body.room.token);
+      const seat = await http()
+        .get(`/v1/bookings/${body.bookingId}/call`)
+        .set('Cookie', mentee.cookie)
+        .expect(200);
+      expect(seat.body).toMatchObject({ kind: 'group', role: 'mentee' });
+      const guest = claims(seat.body.room.token);
+
+      expect(guest.video.room).toBe(host.video.room);
+      expect(guest.sub).toBe(mentee.userId);
+      expect(host.video.canPublishSources).toContain('screen_share');
+      expect(guest.video.canPublishSources).not.toContain('screen_share');
+
+      const other = await createMentor();
+      const stranger = await createMentee();
+      await http()
+        .get(`/v1/group-sessions/${group.id}/call`)
+        .set('Cookie', other.cookie)
+        .expect(404);
+      await http()
+        .get(`/v1/bookings/${body.bookingId}/call`)
+        .set('Cookie', stranger.cookie)
+        .expect(403);
+      // The peer-to-peer channel is for 1:1 calls only.
+      await http()
+        .post(`/v1/bookings/${body.bookingId}/call/signal`)
+        .set('Cookie', mentee.cookie)
+        .send({ kind: 'candidate', candidate: null })
+        .expect(409);
+    });
+
+    it('someone the mentor removes cannot come back', async () => {
+      const mentor = await createMentor();
+      const group = await createGroup(mentor);
+      const mentee = await createMentee();
+      const { body } = await join(mentee, group.id).expect(201);
+      await http()
+        .post(`/v1/bookings/${body.bookingId}/remove`)
+        .set('Cookie', mentor.cookie)
+        .expect(200);
+      const again = await join(mentee, group.id).expect(409);
+      expect(again.body.code).toBe('GROUP_SESSION_CLOSED');
+      const session = await prisma.session.findUniqueOrThrow({
+        where: { id: group.id },
+      });
+      expect(session.status).toBe('open');
+    });
+
+    it('cancelling tells every seat and frees the mentor time', async () => {
+      const mentor = await createMentor();
+      const group = await createGroup(mentor);
+      const seats = [await createMentee(), await createMentee()];
+      for (const mentee of seats) await join(mentee, group.id).expect(201);
+      await prisma.emailOutbox.deleteMany();
+
+      const cancelled = await http()
+        .post(`/v1/group-sessions/${group.id}/cancel`)
+        .set('Cookie', mentor.cookie)
+        .send({ reason: 'Me enfermé' })
+        .expect(200);
+      expect(cancelled.body).toEqual({ cancelledSeats: 2 });
+      const mails = await prisma.emailOutbox.findMany();
+      expect(mails).toHaveLength(2);
+      await join(await createMentee(), group.id).expect(409);
+      await createGroup(mentor);
+    });
+
+    it('reminds each seat once and the mentor only once', async () => {
+      const mentor = await createMentor();
+      const group = await createGroup(mentor);
+      for (let i = 0; i < 2; i += 1) {
+        await join(await createMentee(), group.id).expect(201);
+      }
+      await prisma.booking.updateMany({
+        data: { confirmedAt: new Date(Date.now() - 48 * 3_600_000) },
+      });
+      await prisma.session.update({
+        where: { id: group.id },
+        data: {
+          startsAt: new Date(Date.now() + 20 * 3_600_000),
+          endsAt: new Date(Date.now() + 21 * 3_600_000),
+        },
+      });
+      await prisma.emailOutbox.deleteMany();
+      await bookings.sendDueReminders();
+      expect(await prisma.emailOutbox.count()).toBe(3);
+    });
+
+    it('a suspended mentor has the group closed and its seats withdrawn', async () => {
+      const mentor = await createMentor();
+      const group = await createGroup(mentor);
+      const mentee = await createMentee();
+      await join(mentee, group.id).expect(201);
+      await bookings.withdrawOpenBookings({
+        userId: mentor.userId,
+        counterpartId: null,
+        cancelledBy: 'admin',
+        reason: null,
+      });
+      const session = await prisma.session.findUniqueOrThrow({
+        where: { id: group.id },
+        include: { bookings: true },
+      });
+      expect(session.status).toBe('cancelled');
+      expect(session.bookings[0].status).toBe('cancelled');
+    });
+  });
+
   describe('trust & safety', () => {
     async function createAdmin(): Promise<{ cookie: string; id: string }> {
       const session = await registerAndLogin('mentee');
