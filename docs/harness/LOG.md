@@ -4,6 +4,7 @@ Cada vez que un agente falla, entrega algo incorrecto o necesita ayuda, se anota
 
 | Fecha | Motor / rol | Qué pasó | Qué le faltó | Qué agregamos |
 |---|---|---|---|---|
+| 2026-12-29 | opus / UX | Tests, gates y revisión en verde no detectaron que la app era confusa. Agentes que solo ven capturas y no pueden leer el código encontraron los problemas en cada ronda. | Una prueba de uso como parte del harness. | Para cambios de UX: 2 o 3 agentes "usuaria" con una meta concreta, sin acceso al código, antes de fusionar. |
 | 2026-12-29 | codex / reviewer | Cuota agotada hasta el 2027-01-17. | — | Revisar con `sonnet` mientras tanto. |
 | 2026-12-29 | opus / e2e | El puerto 5433 lo usaba otro proyecto. Tres grupos de e2e en paralelo chocaron porque el nombre de la base no sale de `DATABASE_URL`. | Correr e2e sin detener otros contenedores. | Postgres temporal en otro puerto con `DATABASE_URL` por entorno y un `E2E_DATABASE_NAME` por grupo. |
 | 2026-12-02 | sonnet (implementador) + codex (revisor), dashboard | Gate verde y revisión aprobada, pero con una cuenta de mentora recién creada el dashboard mostraba un error: perfil y disponibilidad responden 404 sin perfil y los tests solo cubrían mentoras con perfil. Lo encontraron las capturas. | Probar el estado "cuenta nueva, nada hecho". | Los planes de UI deben pedir capturas y tests del estado vacío o de cuenta nueva, no solo del caso con datos. Y un plan nuevo hay que commitearlo antes de usar `git mv` al cerrarlo. |

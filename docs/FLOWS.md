@@ -66,7 +66,7 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-  r["Registro: /register  POST /v1/auth/register"] --> o["Onboarding: /onboarding  GET y PUT /v1/me/onboarding"]
+  r["Registro en 3 pasos: /register  POST /v1/auth/register"] --> o["Onboarding sin menu, una pregunta por pantalla: /onboarding  GET y PUT /v1/me/onboarding"]
   o --> d["Dashboard: /dashboard  GET /v1/me/recommendations"]
   d --> c["Catalogo: /mentors  GET /v1/mentors"]
   d --> f
@@ -83,6 +83,7 @@ flowchart TD
 ```
 
 - Login en `/login` (`POST /v1/auth/login`); tras entrar, `homePathForRole` manda a mentee y mentora a `/dashboard` y al admin a `/admin` (`src/lib/auth/roles.ts`). Rutas privadas protegidas por `require-auth.tsx`.
+- `/dashboard/*` exige el onboarding completo: si falta algo, `require-onboarding.tsx` manda a `/onboarding`. El área es opcional para la mentee.
 - Reservas y pagos se ven en `/dashboard/bookings` (`bookings-view.tsx`); acciones: `GET /v1/bookings`, `POST /v1/bookings/:id/cancel`, `/no-show`. El pago de prueba usa `/payments/fake-checkout`.
 - La mentee debe tener perfil de mentee para solicitar (`menteeProfileRequired` en `bookings.service.ts`).
 - Verificación de correo: NO existe hoy. `prisma/schema.prisma` da `status = active` por defecto y no hay endpoint de verificación; el paso "verificar correo" aún no está construido.
@@ -93,18 +94,17 @@ flowchart TD
 ```mermaid
 flowchart TD
   r["Registro como mentora: /register  POST /v1/auth/register"] --> q["Cuestionario: /onboarding  PUT /v1/me/onboarding"]
-  q --> p["Presentacion: /dashboard/profile  GET y PUT /v1/me/profile"]
-  p --> sub["Enviar a revision  POST /v1/me/profile/submit"]
+  q --> p["Presentacion, en el mismo recorrido  PUT /v1/me/profile"]
+  p --> sub["Confirmar correo y enviar a revision  POST /v1/me/profile/submit"]
   sub --> adm["Admin: /admin  POST /v1/admin/mentors/:id/approve o reject"]
-  adm -->|"approved"| of["Ofertas: /dashboard/offerings  GET y POST /v1/me/offerings"]
-  of --> av["Disponibilidad: /dashboard/availability  GET y PUT /v1/me/availability"]
-  av --> rq["Solicitudes: /dashboard/bookings  GET /v1/bookings"]
+  adm -->|"approved"| of["Dias y horas: /onboarding/schedule  POST /v1/me/offerings si no tiene y PUT /v1/me/availability"]
+  of --> rq["Solicitudes: /dashboard/bookings  GET /v1/bookings"]
   rq -->|"aceptar con enlace"| acc["POST /v1/bookings/:id/accept"]
   rq -->|"rechazar"| dec["POST /v1/bookings/:id/decline"]
   acc --> done["POST /v1/bookings/:id/complete  o  /no-show"]
 ```
 
-- Pantallas en `../frontend-steam-society/src/app/(app)/dashboard/*` y `(app)/admin`; el menú sale de `src/components/layout/app-header.tsx`.
+- Pantallas en `../frontend-steam-society/src/app/(focus)/onboarding` (sin menú), `(app)/dashboard/*` y `(app)/admin`; los horarios y charlas se cambian después en `/dashboard/availability` y `/dashboard/offerings`; el menú sale de `src/components/layout/app-header.tsx`.
 - Aceptar una reserva gratuita exige `meetingUrl`: la API no genera enlaces de video (`docs/04-STATE-MACHINES.md`).
 - `complete` solo es válido desde `endsAt`; `no-show` solo después de `startsAt` (guardas en `booking-status.ts`).
 - Solo perfiles `approved` aparecen en el catálogo y en las recomendaciones; el admin también puede `suspend` y `reactivate`.
