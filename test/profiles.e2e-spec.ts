@@ -271,6 +271,40 @@ describe('Profiles and onboarding (e2e)', () => {
     expect(invalidAreaUpdate.body.code).toBe('INVALID_SUBAREA');
   });
 
+  it('lets a mentor change only the minimum notice, within limits', async () => {
+    const { cookie } = await registerAndLogin('mentor');
+    await completeMentorOnboarding(cookie);
+
+    const updated = await request(app.getHttpServer())
+      .put('/v1/me/profile')
+      .set('Cookie', cookie)
+      .send({ minNoticeHours: 2 })
+      .expect(200);
+    expect(updated.body.profile).toMatchObject({
+      minNoticeHours: 2,
+      city: 'Lima',
+      status: 'draft',
+    });
+
+    for (const minNoticeHours of [0, 169, 1.5]) {
+      await request(app.getHttpServer())
+        .put('/v1/me/profile')
+        .set('Cookie', cookie)
+        .send({ minNoticeHours })
+        .expect(400);
+    }
+  });
+
+  it('rejects the minimum notice for a mentee', async () => {
+    const { cookie } = await registerAndLogin('mentee');
+
+    await request(app.getHttpServer())
+      .put('/v1/me/profile')
+      .set('Cookie', cookie)
+      .send({ minNoticeHours: 2 })
+      .expect(400);
+  });
+
   it('submits, approves and audits a mentor profile', async () => {
     const mentor = await registerAndLogin('mentor');
     const admin = await createAdmin();

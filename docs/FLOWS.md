@@ -92,12 +92,13 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  r["Registro como mentora: /register  POST /v1/auth/register"] --> p["Perfil: /dashboard/profile  GET y PUT /v1/me/profile"]
-  p --> of["Ofertas: /dashboard/offerings  GET y POST /v1/me/offerings"]
-  of --> av["Disponibilidad: /dashboard/availability  GET y PUT /v1/me/availability"]
-  av --> sub["Enviar a revision  POST /v1/me/profile/submit"]
+  r["Registro como mentora: /register  POST /v1/auth/register"] --> q["Cuestionario: /onboarding  PUT /v1/me/onboarding"]
+  q --> p["Presentacion: /dashboard/profile  GET y PUT /v1/me/profile"]
+  p --> sub["Enviar a revision  POST /v1/me/profile/submit"]
   sub --> adm["Admin: /admin  POST /v1/admin/mentors/:id/approve o reject"]
-  adm -->|"approved"| rq["Solicitudes: /dashboard/bookings  GET /v1/bookings"]
+  adm -->|"approved"| of["Ofertas: /dashboard/offerings  GET y POST /v1/me/offerings"]
+  of --> av["Disponibilidad: /dashboard/availability  GET y PUT /v1/me/availability"]
+  av --> rq["Solicitudes: /dashboard/bookings  GET /v1/bookings"]
   rq -->|"aceptar con enlace"| acc["POST /v1/bookings/:id/accept"]
   rq -->|"rechazar"| dec["POST /v1/bookings/:id/decline"]
   acc --> done["POST /v1/bookings/:id/complete  o  /no-show"]
