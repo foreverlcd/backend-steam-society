@@ -18,5 +18,5 @@ process.env.REGISTER_RATE_LIMIT = '1000';
 // Video rooms: test keys and a port nobody listens on, so a real project in
 // `.env` is never touched. Tokens are signed offline; server calls just fail.
 process.env.LIVEKIT_URL = 'ws://127.0.0.1:9';
-process.env.LIVEKIT_API_KEY = 'test-key';
+process.env.LIVEKIT_API_KEY = 'test-only-key';
 process.env.LIVEKIT_API_SECRET = 'test-only-livekit-secret';
